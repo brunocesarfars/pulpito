@@ -763,10 +763,25 @@ function refDe(txt){
 const VERS={acf:{n:"ACF",d:"Almeida Corrigida Fiel (português)"},kjv:{n:"KJV",d:"King James (inglês)",f:"bib-kjv.json"},bbe:{n:"BBE",d:"Bible in Basic English",f:"bib-bbe.json"}};
 const BMISS=new Set();
 const versList=()=>Object.assign({},VERS,Object.fromEntries(((db.cfg&&db.cfg.custom)||[]).filter(c=>!BMISS.has(c.k)).map(c=>[c.k,{n:c.n,d:c.n+" (sua cópia, só neste aparelho)",custom:true}])));
-function idb(){return new Promise((ok,err)=>{const r=indexedDB.open(idbNome("pulpito"),1);r.onupgradeneeded=()=>r.result.createObjectStore("bib");r.onsuccess=()=>ok(r.result);r.onerror=()=>err(r.error);});}
-async function idbGet(k){const d=await idb();return new Promise((ok,err)=>{const q=d.transaction("bib").objectStore("bib").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>err(q.error);});}
-async function idbSet(k,v){const d=await idb();return new Promise((ok,err)=>{const t=d.transaction("bib","readwrite");t.objectStore("bib").put(v,k);t.oncomplete=()=>ok();t.onerror=()=>err(t.error);});}
-async function idbDel(k){const d=await idb();return new Promise((ok)=>{const t=d.transaction("bib","readwrite");t.objectStore("bib").delete(k);t.oncomplete=()=>ok();t.onerror=()=>ok();});}
+/* As Bíblias ficam num armazenamento único do aparelho, igual para qualquer conta ou sem conta.
+   Antes eram separadas por conta, e ao entrar/sair do login elas "sumiam". Os espaços antigos ainda são lidos como reserva. */
+function idbAbre(nome){return new Promise((ok,err)=>{const r=indexedDB.open(nome,1);r.onupgradeneeded=()=>r.result.createObjectStore("bib");r.onsuccess=()=>ok(r.result);r.onerror=()=>err(r.error);});}
+const idb=()=>idbAbre("pulpito");
+function idbLe(nome,k){return idbAbre(nome).then(d=>new Promise((ok,err)=>{const q=d.transaction("bib").objectStore("bib").get(k);q.onsuccess=()=>{d.close();ok(q.result);};q.onerror=()=>{d.close();err(q.error);};}));}
+async function idbGet(k){
+  let v=await idbLe("pulpito",k).catch(()=>undefined);
+  if(v)return v;
+  let nomes=[];
+  try{if(indexedDB.databases)nomes=(await indexedDB.databases()).map(x=>x.name).filter(n=>/^pulpito\.[A-Za-z0-9_-]{6,128}$/.test(n));}catch(e){}
+  if(NS&&!nomes.includes("pulpito."+NS))nomes.unshift("pulpito."+NS);
+  for(const n of nomes){
+    v=await idbLe(n,k).catch(()=>undefined);
+    if(v){try{await idbSet(k,v);}catch(e){}return v;}
+  }
+  return v;
+}
+async function idbSet(k,v){const d=await idb();return new Promise((ok,err)=>{const t=d.transaction("bib","readwrite");t.objectStore("bib").put(v,k);t.oncomplete=()=>{d.close();ok();};t.onerror=()=>{d.close();err(t.error);};});}
+async function idbDel(k){const d=await idb();return new Promise((ok)=>{const t=d.transaction("bib","readwrite");t.objectStore("bib").delete(k);t.oncomplete=()=>{d.close();ok();};t.onerror=()=>{d.close();ok();};});}
 let BIBS={},BN=null,BNv=null;
 function bib(v){
   v=v||db.cfg.versao||"acf";
@@ -3130,7 +3145,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="65";
+const VER="66";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
