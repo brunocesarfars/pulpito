@@ -744,6 +744,7 @@ a.btn{text-decoration:none;color:var(--text);align-items:center}
 .npg button{padding:8px 11px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--text);font-size:13px}
 .npg button.on{background:rgba(242,185,59,.2);border-color:#f2b93b;font-weight:700}
 .npg.cp button{width:calc((100% - 6*6px)/7);padding:10px 0;text-align:center;font-size:14px}
+.tmo{display:inline-flex;align-items:center;gap:6px}.tmo .in{width:84px;text-align:center;padding:10px 8px}.tmo small{opacity:.6}
 </style>
 </head>
 <body>
@@ -1536,7 +1537,8 @@ function focaBloco(id){setTimeout(()=>{const e=document.querySelector('[data-bid
 const autoH=e=>{e.style.height="auto";if(e.scrollHeight)e.style.height=e.scrollHeight+2+"px";};
 document.addEventListener("focusin",e=>{const k=e.target.closest&&e.target.closest("[data-bid]");if(k&&V.tela==="edit")V.fb=k.dataset.bid;});
 document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".fmtbar"))e.preventDefault();});
-document.addEventListener("input",e=>{if(e.target.matches&&e.target.matches(".tpb textarea.ta"))autoH(e.target);});
+document.addEventListener("input",e=>{
+  if(e.target.id==="nv-min"){const n=Math.round(+e.target.value);if(n>=1&&n<=300){NV.min=n;document.querySelectorAll("[data-a=nvt]").forEach(x=>x.classList.remove("on"));}return;}if(e.target.matches&&e.target.matches(".tpb textarea.ta"))autoH(e.target);});
 function achaT(el){const b=el.closest("[data-t]");return b&&cur().topicos.find(t=>t.id===b.dataset.t);}
 function mover(arr,id,d){const i=arr.findIndex(t=>t.id===id),j=i+d;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];cur().at=Date.now();salvar();rerender();}
 function textoDe(s){
@@ -2717,7 +2719,7 @@ function abrirNovo(pre){
   <div class="seg" style="flex-wrap:wrap">${Object.entries(MODELOS).map(([k,m])=>`<button class="${k===NV.modelo?"on":""}" data-a="nvm" data-v="${k}">${m[0]}</button>`).join("")}</div>
   <p class="meta" id="nv-desc" style="margin:-4px 0 4px">${MODELOS.expo[2]}</p>
   <label class="f">Tempo</label>
-  <div class="row tm">${[20,30,40,60].map(t=>`<button class="${t===30?"on":""}" data-a="nvt" data-v="${t}">${t} min</button>`).join("")}</div>
+  <div class="row tm">${[20,30,40,60].map(t=>`<button class="${t===30?"on":""}" data-a="nvt" data-v="${t}">${t} min</button>`).join("")}<span class="tmo"><input class="in" id="nv-min" type="number" min="1" max="300" inputmode="numeric" placeholder="outro" aria-label="Outro tempo em minutos"><small>min</small></span></div>
   <div class="bar" style="margin-top:18px"><button class="btn gold" data-a="nvok">Criar mensagem</button></div>
   <div class="bar" style="margin-top:6px"><button class="btn" data-a="import">⤓ Importar PDF ou Word</button><button class="btn" data-a="fechar">Cancelar</button></div>`;
   $("modal").classList.add("show");setTimeout(()=>{const e=$("nv-t");e&&e.focus();},50);
@@ -2920,7 +2922,7 @@ document.addEventListener("click",e=>{
   else if(a==="abrir"){V.id=v;V.tela="edit";V.apagar=null;V.ab=new Set();sermao(v).aberto=Date.now();salvar();fechar();render();scrollTo(0,0);}
   else if(a==="novo")abrirNovo();
   else if(a==="nvm"){NV.modelo=v;document.querySelectorAll("[data-a=nvm]").forEach(x=>x.classList.toggle("on",x.dataset.v===v));$("nv-desc").textContent=MODELOS[v][2];}
-  else if(a==="nvt"){NV.min=+v;document.querySelectorAll("[data-a=nvt]").forEach(x=>x.classList.toggle("on",x.dataset.v===v));}
+  else if(a==="nvt"){NV.min=+v;{const i=$("nv-min");if(i)i.value="";}document.querySelectorAll("[data-a=nvt]").forEach(x=>x.classList.toggle("on",x.dataset.v===v));}
   else if(a==="nvok"){
     const base=$("nv-b").value.trim(),dicas=MODELOS[NV.modelo][3]||[],tops=MODELOS[NV.modelo][1].map((n,i)=>({id:uid(),titulo:n,ref:"",...(dicas[i]?{dica:dicas[i]}:{}),blocos:[]}));
     const usa=NV.pre&&base===NV.pre.ref;
@@ -3174,7 +3176,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="68";
+const VER="69";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
