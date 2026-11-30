@@ -721,6 +721,17 @@ a.btn{text-decoration:none;color:var(--text);align-items:center}
 .lista-msgs.grade .sc3 .pl{margin-left:0;justify-content:center;height:36px}
 .lista-msgs.grade .chips .chip:nth-child(n+2){display:none}
 @media (min-width:1000px){.lista-msgs.grade{grid-template-columns:repeat(3,1fr)}}
+
+.vwrap{position:relative;display:inline-flex;margin-left:auto}
+.vsel{height:34px;padding:0 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.vsel i{font-style:normal;opacity:.6;font-size:11px}
+.vbk{position:fixed;inset:0;background:transparent;border:0;z-index:60}
+.vpop{position:fixed;top:64px;right:14px;z-index:61;width:min(300px,80vw);max-height:60vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:6px}
+.vpop button{display:block;position:relative;width:100%;text-align:left;padding:10px 34px 10px 12px;border-radius:12px;background:transparent;border:0;color:var(--text)}
+.vpop button.on{background:rgba(242,185,59,.16)}
+.vpop b{display:block;font-size:14px}
+.vpop small{display:block;font-size:12px;opacity:.65;margin-top:2px}
+.vpop em{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;opacity:.7}
 </style>
 </head>
 <body>
@@ -1172,7 +1183,7 @@ function renderMsgs(){
 const CATS=[[0,4,"Lei","#e0a93b","AT"],[5,16,"Livros históricos","#e07f5a","AT"],[17,21,"Poéticos e sabedoria","#b58be6","AT"],[22,26,"Profetas maiores","#4fb6a2","AT"],[27,38,"Profetas menores","#6f9be6","AT"],[39,42,"Evangelhos","#f2b93b","NT"],[43,43,"História da igreja","#e57c9d","NT"],[44,56,"Cartas de Paulo","#5fc98a","NT"],[57,64,"Cartas gerais","#8fa6c2","NT"],[65,65,"Profecia","#e0605f","NT"]];
 const catDe=l=>CATS.find(c=>l>=c[0]&&l<=c[1])||CATS[0];
 function renderBiblia(){
-  const B=bib(),c=db.cfg;let h="";
+  const B=bib(),c=db.cfg;let h="";if(V.bk===null||V.ch===null)V.vmenu=false;
   if(V.bk===null){
     const ult=c.ult,vn=(versList()[c.versao||"acf"]||VERS.acf).n;
     h=`<div class="top"><h1>Bíblia</h1></div><p class="sd2">${vn} · 66 livros</p>
@@ -1197,12 +1208,13 @@ function renderBiblia(){
   }else{
     const cvk=V.cmp&&V.cmp!==(c.versao||"acf")&&(V.cmp==="acf"||BIBS[V.cmp])?V.cmp:null,cv=cvk?bib(cvk):null,cvn=cvk?(versList()[cvk]||{n:cvk}).n:"",vs=B[V.bk][V.ch-1]||[],k=V.bk+"."+V.ch+".",mk=c.marca&&c.marca.l===V.bk&&c.marca.c===V.ch;
     h=`<div class="top"><button class="ib" data-a="bvolta" aria-label="Voltar">←</button><h1 style="font-size:20px">${LIVROS[V.bk]} ${V.ch}</h1>
+    <span class="vwrap"><button class="vsel" data-a="vmenu" aria-label="Trocar versão da Bíblia" aria-expanded="${V.vmenu?"true":"false"}">${esc((versList()[db.cfg.versao||"acf"]||VERS.acf).n)} <i>${V.vmenu?"▴":"▾"}</i></button>${V.vmenu?`<button class="vbk" data-a="vmenu" aria-label="Fechar"></button><div class="vpop" role="listbox">${Object.keys(versList()).map(k=>{const on=(db.cfg.versao||"acf")===k;return `<button class="${on?"on":""}" role="option" aria-selected="${on}" data-a="versao" data-v="${k}"><b>${esc(versList()[k].n)}</b><small>${esc(versList()[k].d.replace(/ \(sua cópia, só neste aparelho\)/,""))}</small>${on?"<em>✓</em>":""}</button>`}).join("")}</div>`:""}</span>
     <button class="ib" data-a="rbmenos" aria-label="Diminuir letra">A−</button><button class="ib" data-a="rbmais" aria-label="Aumentar letra">A+</button>
     <button class="ib ${mk?"star on":""}" style="position:static" data-a="bmarca" aria-label="Marcar capítulo">${mk?"★":"☆"}</button></div>
     <div class="rd" style="--bf:${c.bf}px">${vs.map((t,i)=>`<p class="${c.dest[k+(i+1)]?"hl hl"+(+c.dest[k+(i+1)]||1):""} ${V.alvo===i+1?"alvo":""} ${V.sel.has(i+1)?"sel":""}" data-a="vs" data-v="${i+1}"><sup>${i+1}</sup>${esc(t)}${cv?`<span class="cmp"><i>${esc(cvn)}</i> ${esc((cv[V.bk]&&cv[V.bk][V.ch-1]&&cv[V.bk][V.ch-1][i])||"—")}</span>`:""}</p>`).join("")}</div>
     <div class="bar" style="margin:10px 0 0"><button class="btn" data-a="bcmp">⇄ ${cv?"Comparando com "+esc(cvn)+" · trocar":"Comparar versão"}</button>${cv?`<button class="btn" data-a="bcmpx" aria-label="Parar de comparar">✕</button>`:""}</div>
     <div class="pnav" style="padding:0"><button class="btn" data-a="bant">‹ Anterior</button><button class="btn gold" data-a="bprox">Próximo ›</button></div>
-    <div class="seg" style="margin-top:14px">${Object.keys(versList()).map(k=>`<button class="${(db.cfg.versao||"acf")===k?"on":""}" data-a="versao" data-v="${k}">${versList()[k].n}</button>`).join("")}</div><p class="meta">Toque nos versículos para selecionar. ${(versList()[db.cfg.versao||"acf"]||VERS.acf).d}.</p>`;
+    <p class="meta">Toque nos versículos para selecionar. ${(versList()[db.cfg.versao||"acf"]||VERS.acf).d}.</p>`;
   }
   $("app").innerHTML=h+nav();
   selbar();
@@ -3051,7 +3063,8 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
   else if(a==="vinc")abrirVincular();
   else if(a==="vincok"){db.eventos.find(e=>e.id===v).msgId=V.id;salvar();fechar();rerender();}
   else if(a==="desv"){db.eventos.find(e=>e.id===v).msgId="";salvar();rerender();}
-  else if(a==="versao"){trocaVersao(v);}
+  else if(a==="vmenu"){V.vmenu=!V.vmenu;render();}
+  else if(a==="versao"){V.vmenu=false;trocaVersao(v);}
   else if(a==="bcmp"){const cur0=db.cfg.versao||"acf",vl=versList();$("mb").innerHTML=`<h3>Comparar com…</h3><p class="meta" style="margin-bottom:10px">Mostra a outra versão embaixo de cada versículo.</p><div class="rows">${Object.keys(vl).filter(k=>k!==cur0).map(k=>linha(ico("book",18),esc(vl[k].n),esc(vl[k].d||""),"bcmpv",k)).join("")}</div><div class="bar" style="margin-top:14px"><button class="btn gold" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
   else if(a==="bcmpv"){cmpCarrega(v);}
   else if(a==="bcmpx"){V.cmp=null;const y=scrollY;renderBiblia();scrollTo(0,y);}
@@ -3145,7 +3158,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="66";
+const VER="67";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
