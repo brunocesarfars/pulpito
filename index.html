@@ -745,6 +745,13 @@ a.btn{text-decoration:none;color:var(--text);align-items:center}
 .npg button.on{background:rgba(242,185,59,.2);border-color:#f2b93b;font-weight:700}
 .npg.cp button{width:calc((100% - 6*6px)/7);padding:10px 0;text-align:center;font-size:14px}
 .tmo{display:inline-flex;align-items:center;gap:6px}.tmo .in{width:84px;text-align:center;padding:10px 8px}.tmo small{opacity:.6}
+
+.ptop button::after{background:linear-gradient(90deg,var(--fc,var(--gold)) calc(var(--p,0)*100%),var(--line) calc(var(--p,0)*100%))}
+.ptop button.done::after{background:var(--gold)}
+.ptop button.cur::after{--fc:var(--gold);background:linear-gradient(90deg,var(--gold) calc(var(--p,0)*100%),var(--gold-soft) calc(var(--p,0)*100%))}
+.ptop button.cur.ov::after{background:#e5484d !important;transition:none;box-shadow:inset 0 0 0 1.5px #e5484d}
+.tpt{font-weight:600;letter-spacing:0;margin-left:2px}.tpt.ov{color:#e5484d}
+.tmr{align-items:center}.tmr .tmo .in{width:76px}
 </style>
 </head>
 <body>
@@ -974,7 +981,7 @@ function vSermao(x,usados,map){
   o.topicos=tops.filter(t=>t&&typeof t==="object").map(t=>{
     const bl=Array.isArray(t.blocos)?t.blocos:[];if(bl.length>LIM.blo)throw new VErro("Blocos demais em um tópico");
     const bu=new Set();
-    return {id:vId(t.id,tu),titulo:vStr(t.titulo,LIM.tit,"título do tópico"),ref:vStr(t.ref,LIM.curto,"referência do tópico"),...(typeof t.dica==="string"&&t.dica?{dica:t.dica.slice(0,300)}:{}),blocos:bl.filter(b=>b&&typeof b==="object").map(b=>vBloco(b,bu))};
+    return {id:vId(t.id,tu),titulo:vStr(t.titulo,LIM.tit,"título do tópico"),ref:vStr(t.ref,LIM.curto,"referência do tópico"),...(typeof t.dica==="string"&&t.dica?{dica:t.dica.slice(0,300)}:{}),...(typeof t.min==="number"&&t.min>0&&t.min<=300?{min:Math.round(t.min*10)/10}:{}),blocos:bl.filter(b=>b&&typeof b==="object").map(b=>vBloco(b,bu))};
   });
   return o;
 }
@@ -1348,6 +1355,18 @@ function blocoEd(b,i,n){
   return `<div class="bk t-${b.tipo}${V.bsel?" bsm":""}${V.bsel&&V.bsel.has(b.id)?" bsel":""}" data-bid="${b.id}"><button class="kb" data-a="bmais" aria-label="Opções deste bloco">⋯</button><div class="btools"><button data-a="bsobe" data-v="${b.id}" aria-label="Subir">▲</button><button data-a="bdesce" data-v="${b.id}" aria-label="Descer">▼</button><button class="tx" data-a="bnovot" data-v="${b.id}">⤓ Novo tópico daqui</button>${b.tipo==="texto"||b.tipo==="citacao"?`<button class="tx" data-a="iabloco" data-v="${b.id}" aria-label="Assistente de IA neste texto">${ico("spark",14)} IA</button><button class="tx" data-a="ilusdobloco" data-v="${b.id}" aria-label="Guardar no banco de ilustrações">${ico("bulb",14)}</button>`:""}<button data-a="bdel" data-v="${b.id}" aria-label="Excluir bloco">✕</button></div>${c}</div>`;
 }
 const WPM=130;
+function resumoTmin(s){
+  const fx=s.topicos.reduce((a,t)=>a+(t.min>0?t.min:0),0),n=s.topicos.filter(t=>t.min>0).length,f=x=>(Math.round(x*10)/10).toString().replace(".",",");
+  if(!n)return "Distribuição automática · total "+f(s.min)+" min.";
+  const liv=s.topicos.length-n;
+  if(!liv)return "Definido: "+f(fx)+" min de "+f(s.min)+" min"+(Math.abs(fx-s.min)<.05?" ✓":fx>s.min?" · passa "+f(fx-s.min)+" min":" · sobram "+f(s.min-fx)+" min");
+  return "Definido: "+f(fx)+" min · o resto ("+f(Math.max(0,s.min-fx))+" min) é dividido entre os outros "+liv+" tópicos."+(fx>s.min?" Atenção: já passa do total.":"");
+}
+function orcT(s){
+  const ts=s.topicos,tot=(s.min||30)*60000,fx=ts.reduce((a,t)=>a+(t.min>0?t.min*60000:0),0),livres=ts.filter(t=>!(t.min>0));
+  const sobra=Math.max(tot-fx,livres.length*30000),pesos=livres.map(t=>Math.max(palT(t),20)),soma=pesos.reduce((a,b)=>a+b,0)||1;
+  let k=0;return ts.map(t=>t.min>0?t.min*60000:Math.max(15000,sobra*pesos[k++]/soma));
+}
 function palT(t){let n=0;t.blocos.forEach(b=>{if(b.tipo==="obs")return;const x=b.tipo==="texto"?plain(b.t):(b.t||"");const w=x.split(/\s+/).filter(Boolean).length;n+=b.tipo==="biblico"?Math.round(w*.8):w;});return n;}
 const palS=s=>s.topicos.reduce((a,t)=>a+palT(t),0);
 const minEst=w=>w?Math.max(1,Math.round(w/WPM)):0;
@@ -1381,6 +1400,11 @@ function renderEdit(y){
   <label class="f">Tempo de mensagem</label>
   <div class="row tm">${tempos.map(t=>`<button class="${s.min===t?"on":""}" data-a="tempo" data-v="${t}">${t} min</button>`).join("")}
     <input class="in" id="f-min" type="number" min="1" max="300" inputmode="numeric" value="${tempos.includes(s.min)?"":s.min}" placeholder="outro" aria-label="Outro tempo em minutos"></div>
+  <label class="f">Tempo por tópico (opcional)</label>
+  <p class="meta" style="margin:-4px 0 6px">Defina quantos minutos quer em cada parte. Em branco, o app calcula pelo tamanho do texto. Na pregação, a barrinha do tópico vai enchendo e fica vermelha quando o tempo dele acaba.</p>
+  ${(()=>{const o=orcT(s);return s.topicos.map((t,i)=>`<div class="hist tmr"><span>${i+1}. ${esc(t.titulo||"Tópico sem título")}</span><span class="tmo"><input class="in" id="tmin-${t.id}" type="number" step="0.5" min="0.5" max="300" inputmode="decimal" value="${t.min>0?t.min:""}" placeholder="${(Math.round(o[i]/6000)/10).toString().replace(".",",")}" aria-label="Minutos do tópico ${i+1}"><small>min</small></span></div>`).join("")})()}
+  <p class="meta" id="tmsum">${resumoTmin(s)}</p>
+  <button class="add" style="height:44px" data-a="tminauto">Distribuir automático</button>
   <label class="f">Eventos vinculados</label>
   ${evs.map(e=>`<div class="hist"><span>${metaEv(e)} · ${esc(e.titulo)}</span><button data-a="desv" data-v="${e.id}" aria-label="Desvincular">✕</button></div>`).join("")}
   <button class="add" style="height:44px" data-a="vinc">⛓ Vincular evento da agenda</button></div>`;
@@ -1538,6 +1562,7 @@ const autoH=e=>{e.style.height="auto";if(e.scrollHeight)e.style.height=e.scrollH
 document.addEventListener("focusin",e=>{const k=e.target.closest&&e.target.closest("[data-bid]");if(k&&V.tela==="edit")V.fb=k.dataset.bid;});
 document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".fmtbar"))e.preventDefault();});
 document.addEventListener("input",e=>{
+  if(e.target.id&&e.target.id.startsWith("tmin-")){const x=cur();if(!x)return;const t=x.topicos.find(y=>"tmin-"+y.id===e.target.id);if(!t)return;const v=parseFloat(String(e.target.value).replace(",","."));if(v>0&&v<=300)t.min=Math.round(v*10)/10;else delete t.min;x.at=Date.now();salvar();const m=$("tmsum");if(m)m.textContent=resumoTmin(x);return;}
   if(e.target.id==="nv-min"){const n=Math.round(+e.target.value);if(n>=1&&n<=300){NV.min=n;document.querySelectorAll("[data-a=nvt]").forEach(x=>x.classList.remove("on"));}return;}if(e.target.matches&&e.target.matches(".tpb textarea.ta"))autoH(e.target);});
 function achaT(el){const b=el.closest("[data-t]");return b&&cur().topicos.find(t=>t.id===b.dataset.t);}
 function mover(arr,id,d){const i=arr.findIndex(t=>t.id===id),j=i+d;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];cur().at=Date.now();salvar();rerender();}
@@ -2180,7 +2205,7 @@ function aviso(f){if(!db.cfg.som)return;try{navigator.vibrate&&navigator.vibrate
 function abrirPregar(id,ensaio){
   const s=sermao(id);if(!s)return;
   if(!ensaio)s.aberto=Date.now();salvar();fechar();
-  P={id,i:0,total:s.min*60000,acc:0,t0:null,fase:null,sheet:false,tt:{},lt:null,ensaio:!!ensaio,a5:false,a1:false};
+  P={id,i:0,total:s.min*60000,acc:0,t0:null,fase:null,sheet:false,tt:{},lt:null,ensaio:!!ensaio,a5:false,a1:false,ovd:{},orc:orcT(s)};
   $("preach").classList.add("show");document.body.style.overflow="hidden";
   desenharPregar();atualizar();tick=setInterval(atualizar,250);travarTela();
 }
@@ -2233,15 +2258,15 @@ function bvDe(s,t){
 const sheetIn=bv=>`<small>VERSÍCULO BASE</small><b>${esc(bv.ref||"")}</b>${bv.t?(P&&P.sheet?`<p>${esc(bv.t)}</p>`:`<div class="l1">${esc(bv.t.replace(/\n/g," "))}</div>`):""}`;
 function desenharPregar(){
   const s=sermao(P.id),n=s.topicos.length,t=s.topicos[P.i],prox=s.topicos[P.i+1];
-  const roll=s.modo==="rolagem";P.roll=roll;
+  const roll=s.modo==="rolagem";P.roll=roll;P.orc=orcT(s);
   const st0=(roll&&P.rolled)?((document.querySelector(".pcont")||{}).scrollTop||0):0;
   const bv=bvDe(s,t);
   let h=`<div class="pbar"><button class="ib" data-a="sair" aria-label="Sair do modo pregar">←</button>
     <div class="pill"><small>HORA ATUAL</small><b id="hora">00:00</b></div>
     <div class="pill tm2"><small>TEMPO DE MENSAGEM</small><b id="time">00:00</b><button id="go" data-a="go" aria-label="Iniciar ou pausar">▶</button></div>
     <button class="ib pl-btn" data-a="lista" aria-label="Lista de tópicos">${ico("list",20)}</button><button class="ib" data-a="ajustes" aria-label="Ajustes">⚙</button></div>
-  <div class="ptop" id="ptop">${n&&(!roll||n>1)?s.topicos.map((x,i)=>`<button class="${i<P.i?"done":i===P.i?"cur":""}" style="--w:${Math.max(palT(x),20)}" data-a="irt" data-v="${i}" aria-label="Tópico ${i+1}: ${esc(x.titulo||"")}"></button>`).join(""):""}<i id="tmark"></i></div>
-  <div class="pmeta"><span>TÓPICO ${n?P.i+1:0} DE ${n}${P.ensaio?" · ENSAIO":""}</span>${prox?`<button data-a="lista">Próximo: ${esc(prox.titulo)} ⌄</button>`:(n?`<button data-a="lista">Último tópico ⌄</button>`:"")}</div>
+  <div class="ptop" id="ptop">${n&&(!roll||n>1)?s.topicos.map((x,i)=>`<button class="${i<P.i?"done":i===P.i?"cur":""}" style="--w:${Math.round(P.orc[i]/1000)};--p:${i<P.i?1:0}" data-a="irt" data-v="${i}" aria-label="Tópico ${i+1}: ${esc(x.titulo||"")}"></button>`).join(""):""}<i id="tmark"></i></div>
+  <div class="pmeta"><span>TÓPICO ${n?P.i+1:0} DE ${n}${P.ensaio?" · ENSAIO":""}<b id="tpt" class="tpt"></b></span>${prox?`<button data-a="lista">Próximo: ${esc(prox.titulo)} ⌄</button>`:(n?`<button data-a="lista">Último tópico ⌄</button>`:"")}</div>
   <div class="pcont"><div class="pc">`;
   if(!t)h+=`<div class="vz">Esta mensagem ainda não tem tópicos.</div>`;
   else{
@@ -2261,10 +2286,23 @@ function desenharPregar(){
   if(roll&&c&&n>1)c.onscroll=()=>{
     const lim=c.getBoundingClientRect().top+c.clientHeight*.25;let k=0;
     s.topicos.forEach((x,j)=>{const e=$("tp"+j);if(e&&e.getBoundingClientRect().top<=lim)k=j;});
-    if(k!==P.i){P.i=k;document.querySelectorAll("#ptop button").forEach((b,j)=>{b.className=j<k?"done":j===k?"cur":"";});const sh=$("psh"),bb=bvDe(s,s.topicos[k]);if(sh&&bb)sh.innerHTML=sheetIn(bb);}
+    if(k!==P.i){P.i=k;pintaBarras();const sh=$("psh"),bb=bvDe(s,s.topicos[k]);if(sh&&bb)sh.innerHTML=sheetIn(bb);}
   };
   const on=document.querySelector(".prail .on");if(on)on.scrollIntoView({block:"nearest"});
   atualizar();
+}
+function pintaBarras(){
+  if(!P||!P.orc)return;const s=sermao(P.id);if(!s)return;
+  const bs=document.querySelectorAll("#ptop button");
+  s.topicos.forEach((t,j)=>{
+    const b=bs[j],o=P.orc[j]||1,u=P.tt[t.id]||0;if(!b)return;
+    const cur=j===P.i,ov=cur&&u>=o;
+    b.className=j<P.i?"done":cur?"cur"+(ov?" ov":""):"";
+    b.style.setProperty("--p",j<P.i?1:cur?Math.min(1,u/o):0);
+  });
+  const t=s.topicos[P.i],x=$("tpt");
+  if(t&&x){const u=P.tt[t.id]||0,o=P.orc[P.i]||0;x.textContent=" · "+fmt(u)+" / "+fmt(o);x.classList.toggle("ov",u>=o);
+    if(P.t0&&u>=o&&!P.ovd[t.id]){P.ovd[t.id]=1;try{if(db.cfg.som){navigator.vibrate&&navigator.vibrate([200,80,200]);bip(true);}}catch(e){}}}
 }
 function atualizar(){
   if(!P||!$("time"))return;
@@ -2281,6 +2319,7 @@ function atualizar(){
   $("preach").className="show ph-"+f+(f==="over"?" over":"")+(P.roll?" roll":"")+(db.cfg.rail&&!P.roll?" railoff":"");
   $("hora").textContent=pad(d.getHours())+":"+pad(d.getMinutes());
   $("time").textContent=f==="over"?"+"+fmt(-rest):(db.cfg.modo==="regressivo"?fmt(rest):fmt(el));
+  pintaBarras();
   const tm=$("tmark");if(tm)tm.style.left=Math.min(100,el/P.total*100)+"%";
   $("go").textContent=P.t0?"❚❚":"▶";
 }
@@ -3081,6 +3120,7 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
   else if(a==="nvliv"){V.nv=+v;renderBiblia();}
   else if(a==="nvvolta"){V.nv="l";renderBiblia();}
   else if(a==="nvcap"){const l=V.nv;V.nv=null;V.sel=new Set();V.bk=l;V.ch=+v;db.cfg.ult={l:V.bk,c:V.ch};salvar();renderBiblia();scrollTo(0,0);}
+  else if(a==="tminauto"){const x=cur();x.topicos.forEach(t=>{delete t.min;});x.at=Date.now();salvar();rerender();}
   else if(a==="vmenu"){V.vmenu=!V.vmenu;V.nv=null;render();}
   else if(a==="versao"){V.vmenu=false;trocaVersao(v);}
   else if(a==="bcmp"){const cur0=db.cfg.versao||"acf",vl=versList();$("mb").innerHTML=`<h3>Comparar com…</h3><p class="meta" style="margin-bottom:10px">Mostra a outra versão embaixo de cada versículo.</p><div class="rows">${Object.keys(vl).filter(k=>k!==cur0).map(k=>linha(ico("book",18),esc(vl[k].n),esc(vl[k].d||""),"bcmpv",k)).join("")}</div><div class="bar" style="margin-top:14px"><button class="btn gold" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
@@ -3176,7 +3216,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="69";
+const VER="70";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
