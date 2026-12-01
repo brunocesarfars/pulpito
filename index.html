@@ -2573,7 +2573,22 @@ async function exportarPDF(s){
     o=Object.assign({size:11.5,style:"normal",font:"helvetica",color:TINTA,ind:0,lh:1.55,gap:2,maxw:CW},o||{});
     doc.setFont(o.font,o.style);doc.setFontSize(o.size);doc.setTextColor(...o.color);
     const ls=doc.splitTextToSize(lat(t),o.maxw-o.ind),lh=o.size*MM*o.lh;
-    ls.forEach(l=>{nec(lh);doc.text(l,M+o.ind,y+o.size*MM*.9,{align:o.align||"left"});y+=lh;});y+=o.gap;
+    ls.forEach((l,k)=>{nec(lh);doc.setFont(o.font,o.style);doc.setFontSize(o.size);doc.setTextColor(...o.color);
+      if(o.just&&k<ls.length-1&&l.indexOf(" ")>0)doc.text(l,M+o.ind,y+o.size*MM*.9,{align:"justify",maxWidth:o.maxw-o.ind});
+      else doc.text(l,M+o.ind,y+o.size*MM*.9,{align:o.align||"left"});y+=lh;});y+=o.gap;
+  }
+  /* junta as quebras de linha "duras" (texto vindo de PDF/Word) em parágrafos corridos */
+  function reflow(t){
+    const ls=String(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
+    if(ls.length<2)return ls;
+    const fim=/[.!?…:;”"')\]]$/,sem=ls.filter(l=>!fim.test(l)).length;
+    if(sem/ls.length<.25)return ls;
+    const mx=Math.max(...ls.map(l=>l.length)),out=[];let c="";
+    ls.forEach((l,i)=>{
+      c=c?((/[A-Za-zÀ-ÿ]-$/.test(c)&&/^[a-zà-ÿ]/.test(l))?c.slice(0,-1)+l:c+" "+l):l;
+      if(i===ls.length-1||(fim.test(l)&&l.length<mx*.45)){out.push(c);c="";}
+    });
+    return out;
   }
   /* caixa de fundo creme com barra dourada, quebrando entre páginas sem cortar o fundo */
   function caixa(label,t,o){
@@ -2591,7 +2606,7 @@ async function exportarPDF(s){
       let yy=y+o.padY;
       if(primeira&&label){doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(...o.labelCor);doc.text(lat(label),M+o.padX,yy+3.2);yy+=lab;}
       doc.setFont(o.font,o.style);doc.setFontSize(o.size);doc.setTextColor(...o.color);
-      ls.slice(i,i+n).forEach(l=>{doc.text(l,M+o.padX,yy+o.size*MM*.9);yy+=lh;});
+      ls.slice(i,i+n).forEach((l,k)=>{const ult=i+k===ls.length-1;if(!ult&&l.indexOf(" ")>0)doc.text(l,M+o.padX,yy+o.size*MM*.9,{align:"justify",maxWidth:CW-o.padX*2-1});else doc.text(l,M+o.padX,yy+o.size*MM*.9);yy+=lh;});
       y+=h;i+=n;primeira=false;
       if(i<ls.length)novaPagina();
     }
@@ -2636,7 +2651,7 @@ async function exportarPDF(s){
           ls.forEach((l,k)=>{nec(lh);doc.setFont("helvetica","normal");doc.setFontSize(11.5);doc.setTextColor(...TINTA);if(!k){doc.setFillColor(...OURO);doc.circle(M+3,y+lh*.42,1.1,"F");}doc.text(l,M+8,y+11.5*MM*.9);y+=lh;});
         });y+=3;
       }else if(b.tipo==="texto"){
-        plain(b.t).split("\n").filter(x=>x.trim()).forEach(p=>txt(p,{gap:2.6}));y+=.8;
+        reflow(plain(b.t)).forEach(p=>txt(p,{gap:2.6,just:true}));y+=.8;
       }else if(b.tipo==="citacao"){
         nec(24);doc.setFont("times","bold");doc.setFontSize(34);doc.setTextColor(...OURO);doc.text("“",M+1,y+9);
         txt(b.t,{style:"italic",font:"times",size:12.5,ind:11,gap:.6,color:[70,64,54]});
@@ -3216,7 +3231,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="70";
+const VER="71";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
