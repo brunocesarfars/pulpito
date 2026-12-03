@@ -752,6 +752,22 @@ a.btn{text-decoration:none;color:var(--text);align-items:center}
 .ptop button.cur.ov::after{background:#e5484d !important;transition:none;box-shadow:inset 0 0 0 1.5px #e5484d}
 .tpt{font-weight:600;letter-spacing:0;margin-left:2px}.tpt.ov{color:#e5484d}
 .tmr{align-items:center}.tmr .tmo .in{width:76px}
+
+#pvw{position:fixed;inset:0;z-index:70;background:#1b1a18;display:none;flex-direction:column}
+#pvw.show{display:flex}
+.pvtop{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#fff;background:#111}
+.pvtop b{flex:1;font-size:15px}
+.pvtop .ib{background:#2a2926;border-color:#3a3833;color:#fff}
+.pvr{display:flex;gap:8px;align-items:center}
+.pvbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px;overflow:hidden}
+#pvw.rol .pvbody{display:block;overflow:auto;padding:10px 0;-webkit-overflow-scrolling:touch}
+.pvpg{background:#fff;box-shadow:0 6px 28px rgba(0,0,0,.5);border-radius:2px;display:block;margin:0 auto 14px}
+#pvw:not(.rol) .pvpg{margin:0 auto}
+.pvld{color:#cfcac0;font-size:14px}
+.pvnav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:72px;border-radius:99px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:34px;line-height:1;z-index:2}
+.pvnav.l{left:8px}.pvnav.r{right:8px}
+#pvw.rol .pvnav{display:none}
+.pvct{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:6px 14px;border-radius:99px}
 </style>
 </head>
 <body>
@@ -1100,6 +1116,7 @@ const proxEventos=()=>{const h=hoje();return db.eventos.filter(e=>e.data>=h).sor
 
 /* ---------- Ícones ---------- */
 const IC={
+ eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
 
  grid:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>', home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
  list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
@@ -1408,7 +1425,7 @@ function renderEdit(y){
   const tempos=[20,30,40,50,60,90],assuntos=[...new Set(db.sermoes.map(x=>x.assunto).filter(Boolean))],evs=db.eventos.filter(e=>e.msgId===s.id).sort((a,b)=>a.data.localeCompare(b.data));
   const w=palS(s),est=minEst(w),pct=Math.min(100,Math.round(est/s.min*100)),estado=!w?"vazio":est>s.min*1.1?"alto":est<s.min*.6?"baixo":"ok";
   let h=`<div class="top"><button class="ib" data-a="voltar" aria-label="Voltar">←</button><span style="flex:1"></span><span class="salvo ${salvoEstado().c}" id="salvo">${esc(salvoEstado().t)}</span>
-    <button class="ib fv ${s.fav?"on":""}" data-a="fav" data-v="${s.id}" aria-label="Favoritar">${ico("star",20)}</button><button class="ib" data-a="pdf" aria-label="Exportar PDF">${ico("pdf",20)}</button><button class="btn gold pg" data-a="pregar">${ico("play",15)} Pregar</button></div>
+    <button class="ib fv ${s.fav?"on":""}" data-a="fav" data-v="${s.id}" aria-label="Favoritar">${ico("star",20)}</button><button class="ib" data-a="previa" aria-label="Visualizar como PDF">${ico("eye",20)}</button><button class="ib" data-a="pdf" aria-label="Exportar PDF">${ico("pdf",20)}</button><button class="btn gold pg" data-a="pregar">${ico("play",15)} Pregar</button></div>
   <input class="in title" id="f-titulo" placeholder="Título da mensagem" value="${esc(s.titulo)}">
   <div class="chips" style="margin:8px 0 10px"><button class="chip detb" data-a="det">${V.det?"▴ Fechar detalhes":"⚙ Detalhes"}</button><span class="chip st-${s.status}">${stNome(s.status)}</span>${s.base?`<span class="chip">📖 ${esc(s.base)}</span>`:""}${s.assunto?`<span class="chip">${esc(s.assunto)}</span>`:""}${s.pasta?`<span class="chip">📁 ${esc(s.pasta)}</span>`:""}</div>
   <div class="estc ${estado}"><span><b>${est}</b> / ${s.min} min</span><div class="estb"><i style="width:${pct}%"></i></div><span class="meta">${w.toLocaleString("pt-BR")} palavras</span></div>${s.ens&&s.ens.length?`<p class="meta" style="margin:0 0 8px">Último ensaio: ${dataBR(s.ens[0].data)} · ${s.ens[0].min} min</p>`:""}
@@ -1457,7 +1474,7 @@ function renderEdit(y){
     h+=`<div class="hist"><span>${dataBR(x.data)}${x.local?" · "+esc(x.local):""}${x.min?" · "+x.min+" min":""}${x.tt&&x.tt.length?`<small style="display:block;color:var(--muted)">${x.tt.map(z=>esc(z.t)+" "+mmss(z.s)).join(" · ")}</small>`:""}</span><button data-a="delh" data-v="${x.id}" aria-label="Excluir registro">✕</button></div>`;
   });
   h+=`<button class="add" style="height:44px" data-a="regis">+ Registrar pregação</button>
-  <div class="bar" style="margin-top:22px"><button class="btn" data-a="ensaiar">▶ Ensaiar (cronometrar)</button><button class="btn" data-a="pdf">Exportar PDF</button><button class="btn" data-a="doc">Exportar Word</button><button class="btn" data-a="dup">Duplicar</button><button class="btn" data-a="txt">Copiar como texto</button>
+  <div class="bar" style="margin-top:22px"><button class="btn" data-a="ensaiar">▶ Ensaiar (cronometrar)</button><button class="btn" data-a="previa">Visualizar</button><button class="btn" data-a="pdf">Exportar PDF</button><button class="btn" data-a="doc">Exportar Word</button><button class="btn" data-a="dup">Duplicar</button><button class="btn" data-a="txt">Copiar como texto</button>
   <button class="btn danger" data-a="del">${V.apagar===s.id?"Toque de novo para excluir":"Excluir mensagem"}</button></div>
   <div class="dock"><div class="fmtbar" role="toolbar" aria-label="Formatação">
   <button data-a="fmt" data-v="bold" aria-label="Negrito"><b>B</b></button><button data-a="fmt" data-v="italic" aria-label="Itálico"><i>I</i></button><button data-a="fmt" data-v="underline" aria-label="Sublinhado"><u>U</u></button>
@@ -2584,7 +2601,7 @@ function abrirPasta(){
 }
 
 /* ---------- Exportar PDF ---------- */
-async function exportarPDF(s){
+async function exportarPDF(s,opc){
   autoVersos(s);
   try{await carregar("jspdf");}catch(e){toast("Não consegui preparar o PDF. Tente de novo com internet.",3000);return;}
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),W=210,H=297,M=20,CW=W-2*M,MM=.3528;let y=M;
@@ -2708,8 +2725,54 @@ async function exportarPDF(s){
     doc.text(i+" / "+N,W-M,H-9.2,{align:"right"});
   }
   const nome=((s.titulo||"sermao").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-|-$/g,"").toLowerCase()||"sermao")+".pdf";
+  if(opc&&opc.previa)return{doc,nome};
   doc.save(nome);toast("PDF gerado: "+nome,3200);
 }
+/* ---------- Pré-visualização do PDF, página por página ---------- */
+let PV=null;
+async function abrirPrevia(s){
+  if(!s)return;
+  let el=document.getElementById("pvw");
+  if(!el){el=document.createElement("div");el.id="pvw";document.body.appendChild(el);}
+  el.innerHTML=`<div class="pvtop"><button class="ib" data-a="pvx" aria-label="Fechar pré-visualização">←</button><b>Pré-visualização</b><span class="pvr"><button class="ib" data-a="pvmodo" id="pvm" aria-label="Alternar entre páginas e rolagem">${ico("list",20)}</button><button class="btn gold" data-a="pvbaixar">Baixar PDF</button></span></div><div class="pvbody" id="pvb"><div class="pvld">Montando as páginas…</div></div><button class="pvnav l" data-a="pvant" aria-label="Página anterior">‹</button><button class="pvnav r" data-a="pvprox" aria-label="Próxima página">›</button><div class="pvct" id="pvc"></div>`;
+  el.classList.add("show");document.body.style.overflow="hidden";
+  try{
+    const r=await exportarPDF(s,{previa:true});if(!r)throw new Error("pdf");
+    await carregar("pdf");pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW;
+    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(r.doc.output("arraybuffer"))}).promise;
+    PV={pdf,doc:r.doc,nome:r.nome,i:1,modo:"pag",tok:0};
+    desenhaPrevia();
+  }catch(e){fechaPrevia();toast("Não consegui montar a pré-visualização. Tente de novo.",3000);}
+}
+function fechaPrevia(){const el=document.getElementById("pvw");if(el)el.classList.remove("show");PV=null;if(!$("preach").classList.contains("show"))document.body.style.overflow="";}
+async function desenhaPrevia(){
+  if(!PV)return;const tok=++PV.tok,b=document.getElementById("pvb"),n=PV.pdf.numPages,dpr=Math.min(2.5,window.devicePixelRatio||1);
+  const pw=document.getElementById("pvw");pw.classList.toggle("rol",PV.modo==="rol");
+  const ct=document.getElementById("pvc");
+  if(PV.modo==="pag"){
+    ct.textContent=PV.i+" / "+n;
+    const pg=await PV.pdf.getPage(PV.i);if(tok!==PV.tok)return;
+    const v1=pg.getViewport({scale:1}),cw=b.clientWidth-8,ch=b.clientHeight-8,sc=Math.min(cw/v1.width,ch/v1.height),v=pg.getViewport({scale:sc*dpr});
+    const c=document.createElement("canvas");c.width=v.width;c.height=v.height;c.style.width=(v.width/dpr)+"px";c.style.height=(v.height/dpr)+"px";c.className="pvpg";
+    await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;if(tok!==PV.tok)return;
+    b.innerHTML="";b.appendChild(c);b.scrollTop=0;
+  }else{
+    ct.textContent=n+" página"+(n===1?"":"s");b.innerHTML="";
+    for(let p=1;p<=n;p++){
+      const pg=await PV.pdf.getPage(p);if(tok!==PV.tok)return;
+      const v1=pg.getViewport({scale:1}),sc=Math.min(b.clientWidth-16,900)/v1.width,v=pg.getViewport({scale:sc*dpr});
+      const c=document.createElement("canvas");c.width=v.width;c.height=v.height;c.style.width=(v.width/dpr)+"px";c.style.height=(v.height/dpr)+"px";c.className="pvpg";b.appendChild(c);
+      await pg.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
+    }
+  }
+}
+function pvVai(d){if(!PV||PV.modo!=="pag")return;const j=PV.i+d;if(j<1||j>PV.pdf.numPages)return;PV.i=j;desenhaPrevia();}
+(()=>{let x0=null;
+  document.addEventListener("touchstart",e=>{x0=(PV&&PV.modo==="pag"&&e.target.closest&&e.target.closest("#pvb"))?e.touches[0].clientX:null;},{passive:true});
+  document.addEventListener("touchend",e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>60)pvVai(dx<0?1:-1);},{passive:true});
+  document.addEventListener("keydown",e=>{if(!PV)return;if(e.key==="ArrowRight"||e.key==="PageDown")pvVai(1);else if(e.key==="ArrowLeft"||e.key==="PageUp")pvVai(-1);else if(e.key==="Escape")fechaPrevia();});
+  let rt;window.addEventListener("resize",()=>{if(!PV)return;clearTimeout(rt);rt=setTimeout(desenhaPrevia,250);});
+})();
 /* ---------- Seleção de versículos ---------- */
 const verNome=()=>(versList()[db.cfg.versao||"acf"]||VERS.acf).n;
 function refSel(){return refNums([...V.sel]);}
@@ -3029,6 +3092,12 @@ document.addEventListener("click",e=>{
   else if(a==="bmais2"||a==="bmenos2"){db.cfg.bf=Math.min(34,Math.max(14,db.cfg.bf+(a==="bmais2"?2:-2)));salvar();refazSheet();}
   else if(a==="nada"){}
   else if(a==="pdf"){exportarPDF(cur());}
+  else if(a==="previa"){abrirPrevia(cur());}
+  else if(a==="pvx")fechaPrevia();
+  else if(a==="pvant")pvVai(-1);
+  else if(a==="pvprox")pvVai(1);
+  else if(a==="pvmodo"){if(PV){PV.modo=PV.modo==="pag"?"rol":"pag";desenhaPrevia();}}
+  else if(a==="pvbaixar"){if(PV){PV.doc.save(PV.nome);toast("PDF gerado: "+PV.nome,3200);}}
   else if(a==="selx"){V.sel=new Set();renderBiblia();}
   else if(a==="selhl"){const ks=[...V.sel].map(n=>V.bk+"."+V.ch+"."+n);ks.forEach(k=>{if(+v)db.cfg.dest[k]=+v;else delete db.cfg.dest[k];});salvar();V.sel=new Set();const y=scrollY;renderBiblia();scrollTo(0,y);toast(+v?"Grifado":"Grifo removido");}
   else if(a==="selcop"){let ns=[...V.sel].sort((a,b)=>a-b),vs0=bib()[V.bk][V.ch-1]||[],t=textoCopia(ns,ns.map(n=>vs0[n-1]));{const ck=V.cmp&&V.cmp!==(db.cfg.versao||"acf")&&(V.cmp==="acf"||BIBS[V.cmp])?V.cmp:null;if(ck){const o=(bib(ck)[V.bk]||[])[V.ch-1]||[];t+="\n\n"+refNums(ns)+" "+(versList()[ck]||{n:ck}).n+"\n"+ns.map(n=>n+" "+(o[n-1]||"—")).join("\n");}}const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy");}catch(x){}ta.remove();try{navigator.clipboard.writeText(t);ok=true;}catch(x){}toast(ok?"Versículos copiados":"Não consegui copiar");}
@@ -3266,7 +3335,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="72";
+const VER="73";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
