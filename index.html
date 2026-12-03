@@ -856,6 +856,38 @@ function textoRef(ref,v){
   for(let v=r.v1;v<=r.v2&&v<=vs.length;v++)o.push(v+" "+vs[v-1]);
   return o.join("\n");
 }
+/* Passagem digitada sozinha numa linha ("João 2:23") vira bloco de versículo, como se tivesse sido inserida pelo menu */
+const RX_REFSOLO=/^[\(\[]?\s*((?:[123]\s?)?[A-Za-zÀ-ú]{2,14}\.?\s*\d{1,3}\s*[:.,]\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)\s*(?:[\(\-–,]?\s*(?:NVI|ARA|ARC|ACF|NAA|NTLH|NVT|KJV|BBE)\)?)?\s*[\)\]]?\s*[.;:]?\s*$/i;
+function refSolo(txt){
+  const m=String(txt||"").replace(/\u00a0/g," ").trim().match(RX_REFSOLO);if(!m)return null;
+  const ref=m[1].replace(/\s+/g," ").replace(/(\d)\.(\d)/,"$1:$2").replace(/(\d)\s*,\s*(\d)/,"$1:$2").replace(/\s*([:–—-])\s*/g,"$1").replace(/[—–]/g,"-").trim();
+  const p=parseRef(ref);return p&&!p.todo?ref:null;
+}
+function autoVersos(s){
+  let mudou=false;
+  s.topicos.forEach(t=>{
+    const novos=[];
+    t.blocos.forEach(b=>{
+      if(b.tipo!=="texto"){novos.push(b);return;}
+      const d=document.createElement("div");d.innerHTML=limpa(b.t);
+      const segs=[];let acc=document.createElement("div");
+      const fecha=()=>{if(acc.childNodes.length){segs.push(acc);acc=document.createElement("div");}};
+      d.childNodes.forEach(n=>{
+        if(n.nodeType===1&&/^(DIV|P)$/.test(n.tagName)){fecha();const q=document.createElement("div");q.appendChild(n.cloneNode(true));segs.push(q);}
+        else if(n.nodeType===1&&n.tagName==="BR"){fecha();}
+        else acc.appendChild(n.cloneNode(true));
+      });fecha();
+      if(!segs.some(g=>refSolo(g.textContent))){novos.push(b);return;}
+      let buf=[];
+      const solta=()=>{if(!buf.length)return;const h=buf.map(g=>g.firstElementChild&&/^(DIV|P)$/.test(g.firstElementChild.tagName)&&g.childNodes.length===1?g.innerHTML:"<div>"+g.innerHTML+"</div>").join("");if(plain(h).trim())novos.push({id:uid(),tipo:"texto",t:limpa(h)});buf=[];};
+      segs.forEach(g=>{const r=refSolo(g.textContent);if(r){solta();novos.push({id:uid(),tipo:"biblico",ref:r,t:textoRef(r),aut:""});}else buf.push(g);});
+      solta();mudou=true;
+    });
+    if(mudou)t.blocos=novos;
+  });
+  if(mudou){s.at=Date.now();salvar();}
+  return mudou;
+}
 /* ---------- Dados ---------- */
 const LSB="pulpito.v1";
 /* Espaço de dados: "" = uso sem login (as chaves antigas, intactas); uid = dados daquela conta Google */
@@ -1372,6 +1404,7 @@ const palS=s=>s.topicos.reduce((a,t)=>a+palT(t),0);
 const minEst=w=>w?Math.max(1,Math.round(w/WPM)):0;
 function renderEdit(y){
   const s=cur();if(!s){V.tela="lista";return render();}
+  if(autoVersos(s))toast("Passagens soltas viraram versículo",2200);
   const tempos=[20,30,40,50,60,90],assuntos=[...new Set(db.sermoes.map(x=>x.assunto).filter(Boolean))],evs=db.eventos.filter(e=>e.msgId===s.id).sort((a,b)=>a.data.localeCompare(b.data));
   const w=palS(s),est=minEst(w),pct=Math.min(100,Math.round(est/s.min*100)),estado=!w?"vazio":est>s.min*1.1?"alto":est<s.min*.6?"baixo":"ok";
   let h=`<div class="top"><button class="ib" data-a="voltar" aria-label="Voltar">←</button><span style="flex:1"></span><span class="salvo ${salvoEstado().c}" id="salvo">${esc(salvoEstado().t)}</span>
@@ -2203,7 +2236,7 @@ function bip(alto){try{ac=ac||new(window.AudioContext||window.webkitAudioContext
 function alertaTempo(m){try{if(db.cfg.som){navigator.vibrate&&navigator.vibrate([250,120,250,120,250]);bip(true);}}catch(e){}toast(m,3500);}
 function aviso(f){if(!db.cfg.som)return;try{navigator.vibrate&&navigator.vibrate(f==="over"?[300,100,300]:200);}catch(e){}bip(RANK[f]>=3);}
 function abrirPregar(id,ensaio){
-  const s=sermao(id);if(!s)return;
+  const s=sermao(id);if(!s)return;autoVersos(s);
   if(!ensaio)s.aberto=Date.now();salvar();fechar();
   P={id,i:0,total:s.min*60000,acc:0,t0:null,fase:null,sheet:false,tt:{},lt:null,ensaio:!!ensaio,a5:false,a1:false,ovd:{},orc:orcT(s)};
   $("preach").classList.add("show");document.body.style.overflow="hidden";
@@ -2552,6 +2585,7 @@ function abrirPasta(){
 
 /* ---------- Exportar PDF ---------- */
 async function exportarPDF(s){
+  autoVersos(s);
   try{await carregar("jspdf");}catch(e){toast("Não consegui preparar o PDF. Tente de novo com internet.",3000);return;}
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),W=210,H=297,M=20,CW=W-2*M,MM=.3528;let y=M;
   const lat=t=>String(t||"").replace(/[^\x09\x0A\x20-\x7E -ÿ–—‘’“”•…]/g,"");
@@ -3176,7 +3210,8 @@ document.addEventListener("change",async e=>{
   }
 });
 document.addEventListener("focusin",e=>{if(e.target&&e.target.id==="ia-t"){clearTimeout(iaKb.t);document.body.classList.add("ia-kb");}});
-document.addEventListener("focusout",e=>{if(e.target&&e.target.id==="ia-t"){clearTimeout(iaKb.t);iaKb.t=setTimeout(()=>document.body.classList.remove("ia-kb"),300);}});
+document.addEventListener("focusout",e=>{
+  if(e.target&&e.target.closest&&e.target.closest(".rt")&&V.tela==="edit"){clearTimeout(autoVersos.t);autoVersos.t=setTimeout(()=>{const a=document.activeElement;if(a&&(a.isContentEditable||/^(INPUT|TEXTAREA)$/.test(a.tagName)))return;const x=cur();if(x&&V.tela==="edit"&&autoVersos(x))rerender();},400);}if(e.target&&e.target.id==="ia-t"){clearTimeout(iaKb.t);iaKb.t=setTimeout(()=>document.body.classList.remove("ia-kb"),300);}});
 function iaKb(){}
 document.addEventListener("input",e=>{
   const t=e.target;
@@ -3231,7 +3266,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="71";
+const VER="72";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
