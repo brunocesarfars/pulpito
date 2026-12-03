@@ -2715,9 +2715,9 @@ async function exportarPDF(s,opc){
   /* junta as quebras de linha "duras" (texto vindo de PDF/Word) em parágrafos corridos */
   function reflow(t){
     const ls=String(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
-    if(ls.length<2)return ls;
+    if(ls.length<4)return ls;
     const fim=/[.!?…:;”"')\]]$/,sem=ls.filter(l=>!fim.test(l)).length;
-    if(sem/ls.length<.5)return ls;
+    if(sem/ls.length<.6)return ls;
     const mx=Math.max(...ls.map(l=>l.length)),out=[];let c="";
     ls.forEach((l,i)=>{
       c=c?((/[A-Za-zÀ-ÿ]-$/.test(c)&&/^[a-zà-ÿ]/.test(l))?c.slice(0,-1)+l:c+" "+l):l;
@@ -2786,8 +2786,7 @@ async function exportarPDF(s,opc){
           ls.forEach((l,k)=>{nec(lh);doc.setFont("helvetica","normal");doc.setFontSize(11.5);doc.setTextColor(...TINTA);if(!k){doc.setFillColor(...OURO);doc.circle(M+3,y+lh*.42,1.1,"F");}doc.text(l,M+8,y+11.5*MM*.9);y+=lh;});
         });y+=3;
       }else if(b.tipo==="texto"){
-        {const L=plain(b.t).split("\n"),brancos=L.some(x=>!x.trim());
-        (brancos?L:reflow(plain(b.t))).forEach(p=>{if(!p.trim()){y+=3.6;return;}txt(p.trim(),{gap:2.6,just:true});});}y+=.8;
+        plain(b.t).split(/\n\s*\n/).forEach(c=>reflow(c).forEach(p=>txt(p,{gap:2.6,just:true})));y+=.8;
       }else if(b.tipo==="citacao"){
         nec(24);doc.setFont("times","bold");doc.setFontSize(34);doc.setTextColor(...OURO);doc.text("“",M+1,y+9);
         txt(b.t,{style:"italic",font:"times",size:12.5,ind:11,gap:.6,color:[70,64,54]});
@@ -3437,7 +3436,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="77";
+const VER="78";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
