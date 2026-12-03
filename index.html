@@ -894,27 +894,82 @@ function refSolo(txt){
   const ref=m[1].replace(/\s+/g," ").replace(/(\d)\.(\d)/,"$1:$2").replace(/(\d)\s*,\s*(\d)/,"$1:$2").replace(/\s*([:–—-])\s*/g,"$1").replace(/[—–]/g,"-").trim();
   const p=parseRef(ref);return p&&!p.todo?ref:null;
 }
+const palavrasC=t=>new Set(norm(String(t||"")).split(/[^a-z0-9]+/).filter(w=>w.length>=4));
+function sobrepoe(a,b){const A=palavrasC(a),B=palavrasC(b);if(!A.size||!B.size)return 0;let n=0;A.forEach(w=>{if(B.has(w))n++;});return n/Math.min(A.size,B.size);}
+const fraseDe=t=>String(t||"").split(/(?<=[.!?…”"])\s+(?=[A-ZÀ-ÚÇ0-9“"‘'(])/).map(x=>x.trim()).filter(Boolean);
+/* Acha, logo depois de uma passagem, o texto bíblico que o próprio usuário já digitou (para não repetir) */
+function achaDigitado(ref,seguintes){
+  const alvo=textoRef(ref);if(!alvo)return null;
+  const E=alvo.length,un=[];
+  for(const g of seguintes){
+    if(g.k!=="seg"||refSolo(g.text))break;
+    fraseDe(g.text).forEach((f,n)=>un.push({g,f,ini:n===0}));
+    if(un.length>14)break;
+  }
+  let cum=0,melhor=null;
+  un.forEach((u,n)=>{cum+=u.f.length+1;if(cum>=E*.6&&cum<=E*1.6&&(!melhor||Math.abs(cum-E)<Math.abs(melhor.cum-E)))melhor={n,cum};});
+  if(!melhor)return null;
+  const usados=un.slice(0,melhor.n+1);
+  if(sobrepoe(usados.map(u=>u.f).join(" "),alvo)<.3)return null;
+  return usados;
+}
+function aplicaDigitado(usados,items,pos){
+  /* texto digitado, uma linha por parágrafo; remove o que foi usado dos segmentos */
+  const porSeg=new Map();usados.forEach(u=>{if(!porSeg.has(u.g))porSeg.set(u.g,[]);porSeg.get(u.g).push(u.f);});
+  const linhas=[];
+  porSeg.forEach((fs,g)=>{linhas.push(fs.join(" "));const todas=fraseDe(g.text);
+    if(fs.length>=todas.length){const k=items.indexOf(g);if(k>=0)items.splice(k,1);}
+    else{const resto=todas.slice(fs.length).join(" ");g.text=resto;g.html="<div>"+esc(resto)+"</div>";}});
+  return linhas.join("\n");
+}
 function autoVersos(s){
   let mudou=false;
   s.topicos.forEach(t=>{
-    const novos=[];
+    let mt=false;
+    /* 1) separa tudo em "itens": segmentos de texto (parágrafos) e outros blocos */
+    const items=[];
     t.blocos.forEach(b=>{
-      if(b.tipo!=="texto"){novos.push(b);return;}
+      if(b.tipo!=="texto"){items.push({k:"blk",b});return;}
       const d=document.createElement("div");d.innerHTML=limpa(b.t);
-      const segs=[];let acc=document.createElement("div");
-      const fecha=()=>{if(acc.childNodes.length){segs.push(acc);acc=document.createElement("div");}};
+      let acc=document.createElement("div");
+      const fecha=()=>{if(acc.childNodes.length){items.push({k:"seg",bid:b.id,html:"<div>"+acc.innerHTML+"</div>",text:acc.textContent});acc=document.createElement("div");}};
       d.childNodes.forEach(n=>{
-        if(n.nodeType===1&&/^(DIV|P)$/.test(n.tagName)){fecha();const q=document.createElement("div");q.appendChild(n.cloneNode(true));segs.push(q);}
-        else if(n.nodeType===1&&n.tagName==="BR"){fecha();}
+        if(n.nodeType===1&&/^(DIV|P)$/.test(n.tagName)){fecha();items.push({k:"seg",bid:b.id,html:"<div>"+n.innerHTML+"</div>",text:n.textContent});}
+        else if(n.nodeType===1&&n.tagName==="BR")fecha();
         else acc.appendChild(n.cloneNode(true));
       });fecha();
-      if(!segs.some(g=>refSolo(g.textContent))){novos.push(b);return;}
-      let buf=[];
-      const solta=()=>{if(!buf.length)return;const h=buf.map(g=>g.firstElementChild&&/^(DIV|P)$/.test(g.firstElementChild.tagName)&&g.childNodes.length===1?g.innerHTML:"<div>"+g.innerHTML+"</div>").join("");if(plain(h).trim())novos.push({id:uid(),tipo:"texto",t:limpa(h)});buf=[];};
-      segs.forEach(g=>{const r=refSolo(g.textContent);if(r){solta();novos.push({id:uid(),tipo:"biblico",ref:r,t:textoRef(r),aut:""});}else buf.push(g);});
-      solta();mudou=true;
     });
-    if(mudou)t.blocos=novos;
+    /* 2) passagens soltas viram versículo; o texto que o usuário digitou fica DENTRO do bloco */
+    const out=[];
+    for(let i=0;i<items.length;i++){
+      const it=items[i];
+      if(it.k==="seg"){
+        const r=refSolo(it.text);
+        if(r){
+          const us=achaDigitado(r,items.slice(i+1));
+          items.splice(i,1);i--;
+          const tx=us?aplicaDigitado(us,items,i+1):textoRef(r);
+          out.push({k:"blk",b:{id:uid(),tipo:"biblico",ref:r,t:tx,aut:""}});mt=true;continue;
+        }
+        out.push(it);continue;
+      }
+      /* bloco de versículo já inserido pelo app, seguido do mesmo texto digitado: fica só o digitado */
+      const b=it.b;
+      if(b.tipo==="biblico"&&b.ref&&b.t&&b.t===textoRef(b.ref)&&!b.fixo){
+        const us=achaDigitado(b.ref,items.slice(i+1));
+        if(us){b.t=aplicaDigitado(us,items,i+1);mt=true;}
+      }
+      out.push(it);
+    }
+    if(!mt)return;mudou=true;
+    /* 3) volta a montar os blocos de texto, mantendo os que não mudaram */
+    const novos=[];let g=null;
+    out.forEach(it=>{
+      if(it.k==="blk"){g=null;novos.push(it.b);return;}
+      if(g&&g.bid===it.bid)g.h+=it.html;
+      else{g={bid:it.bid,h:it.html,id:novos.some(x=>x.id===it.bid)?uid():it.bid,tipo:"texto"};novos.push(g);}
+    });
+    t.blocos=novos.map(x=>x.tipo==="texto"&&x.h!==undefined?{id:x.id,tipo:"texto",t:limpa(x.h)}:x);
   });
   if(mudou){s.at=Date.now();salvar();}
   return mudou;
@@ -3373,7 +3428,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="75";
+const VER="76";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
