@@ -768,6 +768,11 @@ a.btn{text-decoration:none;color:var(--text);align-items:center}
 .pvnav.l{left:8px}.pvnav.r{right:8px}
 #pvw.rol .pvnav{display:none}
 .pvct{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:6px 14px;border-radius:99px}
+
+.pvfoot{display:flex;align-items:center;justify-content:center;gap:18px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#111}
+.pvnav{position:static!important;transform:none!important;width:56px!important;height:44px!important;border-radius:99px;background:#2a2926!important;border:1px solid #3a3833!important;color:#fff;font-size:28px;line-height:1;backdrop-filter:none!important}
+.pvct{position:static!important;transform:none!important;min-width:84px;text-align:center;background:transparent!important;font-size:15px;color:#fff}
+#pvw.rol .pvnav{visibility:hidden}
 </style>
 </head>
 <body>
@@ -2618,6 +2623,12 @@ async function exportarPDF(s,opc){
   }
   const marcaD=()=>marca(W-M-34,H-72,34,OURO,.09);          /* marca d'água no canto */
   function novaPagina(){doc.addPage();marcaD();y=M+4;}
+  /* linha justificada: distribui o espaço extra entre as palavras (operador Tw do PDF) */
+  function linhaJ(l,x,yy,w){
+    const sp=(l.match(/ /g)||[]).length,nat=doc.getTextWidth(l),ex=sp?(w-nat)/sp:0;
+    if(sp&&ex>0.01&&ex<3){doc.internal.write((ex*doc.internal.scaleFactor).toFixed(3)+" Tw");doc.text(l,x,yy);doc.internal.write("0 Tw");}
+    else doc.text(l,x,yy);
+  }
   const livre=()=>H-22-y;
   function nec(h){if(h>livre())novaPagina();}
   function txt(t,o){
@@ -2625,7 +2636,7 @@ async function exportarPDF(s,opc){
     doc.setFont(o.font,o.style);doc.setFontSize(o.size);doc.setTextColor(...o.color);
     const ls=doc.splitTextToSize(lat(t),o.maxw-o.ind),lh=o.size*MM*o.lh;
     ls.forEach((l,k)=>{nec(lh);doc.setFont(o.font,o.style);doc.setFontSize(o.size);doc.setTextColor(...o.color);
-      if(o.just&&k<ls.length-1&&l.indexOf(" ")>0)doc.text(l,M+o.ind,y+o.size*MM*.9,{align:"justify",maxWidth:o.maxw-o.ind});
+      if(o.just&&k<ls.length-1)linhaJ(l,M+o.ind,y+o.size*MM*.9,o.maxw-o.ind);
       else doc.text(l,M+o.ind,y+o.size*MM*.9,{align:o.align||"left"});y+=lh;});y+=o.gap;
   }
   /* junta as quebras de linha "duras" (texto vindo de PDF/Word) em parágrafos corridos */
@@ -2657,7 +2668,7 @@ async function exportarPDF(s,opc){
       let yy=y+o.padY;
       if(primeira&&label){doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(...o.labelCor);doc.text(lat(label),M+o.padX,yy+3.2);yy+=lab;}
       doc.setFont(o.font,o.style);doc.setFontSize(o.size);doc.setTextColor(...o.color);
-      ls.slice(i,i+n).forEach((l,k)=>{const ult=i+k===ls.length-1;if(!ult&&l.indexOf(" ")>0)doc.text(l,M+o.padX,yy+o.size*MM*.9,{align:"justify",maxWidth:CW-o.padX*2-1});else doc.text(l,M+o.padX,yy+o.size*MM*.9);yy+=lh;});
+      ls.slice(i,i+n).forEach((l,k)=>{const ult=i+k===ls.length-1;if(!ult)linhaJ(l,M+o.padX,yy+o.size*MM*.9,CW-o.padX*2-1);else doc.text(l,M+o.padX,yy+o.size*MM*.9);yy+=lh;});
       y+=h;i+=n;primeira=false;
       if(i<ls.length)novaPagina();
     }
@@ -2734,7 +2745,7 @@ async function abrirPrevia(s){
   if(!s)return;
   let el=document.getElementById("pvw");
   if(!el){el=document.createElement("div");el.id="pvw";document.body.appendChild(el);}
-  el.innerHTML=`<div class="pvtop"><button class="ib" data-a="pvx" aria-label="Fechar pré-visualização">←</button><b>Pré-visualização</b><span class="pvr"><button class="ib" data-a="pvmodo" id="pvm" aria-label="Alternar entre páginas e rolagem">${ico("list",20)}</button><button class="btn gold" data-a="pvbaixar">Baixar PDF</button></span></div><div class="pvbody" id="pvb"><div class="pvld">Montando as páginas…</div></div><button class="pvnav l" data-a="pvant" aria-label="Página anterior">‹</button><button class="pvnav r" data-a="pvprox" aria-label="Próxima página">›</button><div class="pvct" id="pvc"></div>`;
+  el.innerHTML=`<div class="pvtop"><button class="ib" data-a="pvx" aria-label="Fechar pré-visualização">←</button><b>Pré-visualização</b><span class="pvr"><button class="ib" data-a="pvmodo" id="pvm" aria-label="Alternar entre páginas e rolagem">${ico("list",20)}</button><button class="btn gold" data-a="pvbaixar">Baixar PDF</button></span></div><div class="pvbody" id="pvb"><div class="pvld">Montando as páginas…</div></div><div class="pvfoot"><button class="pvnav" data-a="pvant" aria-label="Página anterior">‹</button><div class="pvct" id="pvc"></div><button class="pvnav" data-a="pvprox" aria-label="Próxima página">›</button></div>`;
   el.classList.add("show");document.body.style.overflow="hidden";
   try{
     const r=await exportarPDF(s,{previa:true});if(!r)throw new Error("pdf");
@@ -3335,7 +3346,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="73";
+const VER="74";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
