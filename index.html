@@ -925,8 +925,41 @@ function aplicaDigitado(usados,items,pos){
     else{const resto=todas.slice(fs.length).join(" ");g.text=resto;g.html="<div>"+esc(resto)+"</div>";}});
   return linhas.join("\n");
 }
+/* Texto vindo de Word/PDF: tira marcadores de lista soltos ("·", "o") e junta frases que foram quebradas no meio */
+function limpaImport(txt){
+  let t=String(txt||"").replace(/\u00a0/g," ").replace(/\t/g,"  ");
+  const BUL="[·•▪◦●○\uF0B7\uF0A7]",OB="o(?= {2,})";
+  t=t.replace(new RegExp("([.!?:;”\"')\\]])[ ]+(?:"+BUL+"|"+OB+")[ ]+(?=\\S)","g"),"$1\n\u0001");
+  t=t.replace(new RegExp("(^|\\n)[ ]*(?:"+BUL+"|"+OB+")[ ]*","g"),"$1\u0001");
+  const marcas=(t.match(/\u0001/g)||[]).length;if(marcas<3)return null;
+  const itens=[];
+  t.split("\n").forEach(l=>{const b=l.charAt(0)==="\u0001",corpo=l.replace(/^\u0001/,"").trim();
+    if(!corpo){if(!b&&!l.trim())itens.push({vazio:true});return;}itens.push({corpo,b});});
+  const fim=/[.!?…:;”"')\]]$/,out=[];let cur=null;
+  const solta=()=>{if(cur){out.push(cur.t);cur=null;}};
+  itens.forEach(it=>{
+    if(it.vazio){solta();out.push("");return;}
+    if(cur&&!it.b){
+      const curto=cur.b&&cur.n<=2,cont=!fim.test(cur.t)&&(/^[a-zà-ú]/.test(it.corpo)||cur.t.length>=60);
+      if(curto||cont){cur.t+=" "+it.corpo;cur.n=cur.t.split(/\s+/).length;return;}
+    }
+    solta();cur={t:it.corpo,b:it.b,n:it.corpo.split(/\s+/).length};
+  });
+  solta();
+  return out.join("\n");
+}
+function limpaImportSermao(s){
+  let m=false;
+  s.topicos.forEach(t=>t.blocos.forEach(b=>{
+    if(b.tipo!=="texto")return;
+    const r=limpaImport(plain(b.t));if(r===null)return;
+    b.t=limpa(r.split("\n").map(l=>l?"<div>"+esc(l)+"</div>":"<div><br></div>").join(""));m=true;
+  }));
+  if(m){s.at=Date.now();salvar();}
+  return m;
+}
 function autoVersos(s){
-  let mudou=false;
+  let mudou=limpaImportSermao(s);
   s.topicos.forEach(t=>{
     let mt=false;
     /* 1) separa tudo em "itens": segmentos de texto (parágrafos) e outros blocos */
@@ -1499,7 +1532,7 @@ const palS=s=>s.topicos.reduce((a,t)=>a+palT(t),0);
 const minEst=w=>w?Math.max(1,Math.round(w/WPM)):0;
 function renderEdit(y){
   const s=cur();if(!s){V.tela="lista";return render();}
-  if(autoVersos(s))toast("Passagens soltas viraram versículo",2200);
+  if(autoVersos(s))toast("Texto organizado: listas soltas e passagens ajustadas",2200);
   const tempos=[20,30,40,50,60,90],assuntos=[...new Set(db.sermoes.map(x=>x.assunto).filter(Boolean))],evs=db.eventos.filter(e=>e.msgId===s.id).sort((a,b)=>a.data.localeCompare(b.data));
   const w=palS(s),est=minEst(w),pct=Math.min(100,Math.round(est/s.min*100)),estado=!w?"vazio":est>s.min*1.1?"alto":est<s.min*.6?"baixo":"ok";
   let h=`<div class="top"><button class="ib" data-a="voltar" aria-label="Voltar">←</button><span style="flex:1"></span><span class="salvo ${salvoEstado().c}" id="salvo">${esc(salvoEstado().t)}</span>
@@ -3436,7 +3469,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="78";
+const VER="79";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
