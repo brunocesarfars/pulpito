@@ -147,6 +147,11 @@ body.sem-nav .app{padding-bottom:40px}
 #preach.show{display:flex}
 #preach.ph-orange{background:linear-gradient(var(--bg-or),var(--bg) 60%)}
 #preach.ph-red,#preach.ph-over{background:linear-gradient(var(--bg-red),var(--bg) 75%)}
+#preach::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:30;opacity:0;transition:opacity .6s;box-shadow:inset 0 0 0 4px var(--ph),inset 0 0 26px color-mix(in srgb,var(--ph) 45%,transparent)}
+#preach.ph-orange::after{opacity:.35}
+#preach.ph-red::after{opacity:.6;animation:bdp 2s ease-in-out infinite}
+#preach.ph-over::after{opacity:.75}
+@keyframes bdp{50%{opacity:.3}}
 #preach.ph-yellow{--ph:var(--yellow)} #preach.ph-orange{--ph:var(--orange)} #preach.ph-red,#preach.ph-over{--ph:var(--red)}
 .pbar{display:flex;align-items:center;gap:8px;padding:12px 12px 10px;max-width:560px;width:100%;margin:0 auto}
 .pill{flex:1;border-radius:14px;background:var(--card);border:1px solid var(--line);padding:6px 12px;display:flex;flex-direction:column;position:relative}
@@ -2469,7 +2474,7 @@ function atualizar(){
   }
   $("preach").className="show ph-"+f+(f==="over"?" over":"")+(P.roll?" roll":"")+(db.cfg.rail&&!P.roll?" railoff":"");
   $("hora").textContent=pad(d.getHours())+":"+pad(d.getMinutes());
-  $("time").textContent=f==="over"?"+"+fmt(-rest):(db.cfg.modo==="regressivo"?fmt(rest):fmt(el));
+  $("time").textContent=db.cfg.modo==="regressivo"?(f==="over"?"+"+fmt(-rest):fmt(rest)):fmt(el);
   pintaBarras();
   const tm=$("tmark");if(tm)tm.style.left=Math.min(100,el/P.total*100)+"%";
   $("go").textContent=P.t0?"❚❚":"▶";
@@ -2862,7 +2867,7 @@ function pvTick(){
     if(!PV.a1&&PV.total>=3*60000&&rest<=60000&&rest>0){PV.a1=true;alertaTempo("Falta 1 minuto");}
   }
   t.className="pvt ph-"+f;
-  document.getElementById("pvtb").textContent=f==="over"?"+"+fmt(-rest):(db.cfg.modo==="regressivo"?fmt(rest):fmt(el));
+  document.getElementById("pvtb").textContent=db.cfg.modo==="regressivo"?(f==="over"?"+"+fmt(-rest):fmt(rest)):fmt(el);
   document.getElementById("pvgo").textContent=PV.t0?"❚❚":"▶";
 }
 function fechaPrevia(){const el=document.getElementById("pvw");if(el)el.classList.remove("show");if(PV)clearInterval(PV.tick);try{if(wake)wake.release();}catch(e){}wake=null;PV=null;if(!$("preach").classList.contains("show"))document.body.style.overflow="";}
@@ -3459,7 +3464,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="80";
+const VER="81";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
