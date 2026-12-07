@@ -1575,6 +1575,8 @@ function renderEdit(y){
       <div class="folha">${t.blocos.map((b,j)=>blocoEd(b,j,t.blocos.length)).join("")}${!t.blocos.length?`<button class="ghost" data-a="addb" data-v="texto">Toque aqui e comece a escrever…</button>`:(t.blocos[t.blocos.length-1].tipo!=="texto"?`<button class="ghost" data-a="addb" data-v="texto">＋ Continuar escrevendo</button>`:"")}</div></div></div>`;
   });
   h+=`<button class="add" style="height:46px;margin-top:4px" data-a="addt">+ Adicionar tópico</button>`;
+  if(s.ens&&s.ens.length){h+=`<div class="gh" style="margin-top:26px">Ensaios · ${s.ens.length}</div>`;
+    s.ens.forEach(x=>{h+=`<div class="hist"><span>${dataBR(x.data)}${x.min?" · "+x.min+" min":""}${x.tt&&x.tt.length?`<small style="display:block;color:var(--muted)">${x.tt.map(z=>esc(z.t)+" "+mmss(z.s)).join(" · ")}</small>`:""}</span></div>`;});}
   h+=`<div class="gh" style="margin-top:26px">Quando preguei · ${s.hist.length}</div>`;
   s.hist.slice().sort((a,b)=>b.data.localeCompare(a.data)).forEach(x=>{
     h+=`<div class="hist"><span>${dataBR(x.data)}${x.local?" · "+esc(x.local):""}${x.min?" · "+x.min+" min":""}${x.tt&&x.tt.length?`<small style="display:block;color:var(--muted)">${x.tt.map(z=>esc(z.t)+" "+mmss(z.s)).join(" · ")}</small>`:""}</span><button data-a="delh" data-v="${x.id}" aria-label="Excluir registro">✕</button></div>`;
@@ -3464,7 +3466,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="81";
+const VER="82";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
