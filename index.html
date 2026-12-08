@@ -1052,8 +1052,39 @@ const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1
 const amanha=()=>{const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
 const dataBR=d=>d?d.split("-").reverse().join("/"):"";
 /* Texto rico: só negrito, itálico e sublinhado passam. */
+/* estilos do Word/Docs (negrito, itálico, sublinhado, marca-texto) viram as marcas do app; fonte, tamanho e cor são descartados */
+function corGrifo(c){
+  c=(c||"").toLowerCase().trim();if(!c||/^(transparent|inherit|initial|none|windowtext|auto)$/.test(c))return"";
+  let r,g,b,m;
+  if((m=c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/))){let x=m[1];if(x.length===3)x=x.split("").map(z=>z+z).join("");r=parseInt(x.slice(0,2),16);g=parseInt(x.slice(2,4),16);b=parseInt(x.slice(4,6),16);}
+  else if((m=c.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/))){r=+m[1];g=+m[2];b=+m[3];}
+  else{const N={yellow:[255,255,0],lime:[0,255,0],green:[0,128,0],aqua:[0,255,255],cyan:[0,255,255],fuchsia:[255,0,255],magenta:[255,0,255],pink:[255,192,203],red:[255,0,0],orange:[255,165,0],blue:[0,0,255],white:[255,255,255],silver:[192,192,192],gray:[128,128,128],teal:[0,128,128]};if(!N[c])return"g1";[r,g,b]=N[c];}
+  if(r>235&&g>235&&b>235)return"";
+  if(Math.abs(r-g)<18&&Math.abs(g-b)<18)return"";
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),dl=mx-mn;let hh=mx===r?((g-b)/dl)%6:mx===g?(b-r)/dl+2:(r-g)/dl+4;hh=(hh*60+360)%360;
+  if(hh>=75&&hh<200)return"g2";
+  if(hh>=270||hh<15)return"g3";
+  return"g1";
+}
+function estilosParaMarcas(root){
+  [...root.querySelectorAll("[style]")].forEach(el=>{
+    const st=el.getAttribute("style")||"",low=st.toLowerCase();
+    let fw=low.match(/font-weight\s*:\s*([a-z0-9]+)/),it=/font-style\s*:\s*(italic|oblique)/.test(low),un=/text-decoration[^;]*underline/.test(low);
+    const bold=fw&&(fw[1]==="bold"||fw[1]==="bolder"||+fw[1]>=600);
+    let bg=low.match(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/),mh=low.match(/mso-highlight\s*:\s*([^;]+)/);
+    const g=corGrifo((mh&&mh[1])||(bg&&bg[1].split(/\s+(?![^(]*\))/)[0]));
+    if(!(bold||it||un||g))return;
+    let h=el.innerHTML;
+    if(g)h='<mark class="'+g+'">'+h+"</mark>";
+    if(un)h="<u>"+h+"</u>";
+    if(it)h="<i>"+h+"</i>";
+    if(bold)h="<b>"+h+"</b>";
+    el.innerHTML=h;
+  });
+}
 function limpa(h){
   const d=new DOMParser().parseFromString("<body>"+(h||"")+"</body>","text/html"),ok=new Set(["B","STRONG","I","EM","U","BR","DIV","P","MARK","UL","OL","LI","BLOCKQUOTE"]);
+  if(/style\s*=/i.test(h||""))estilosParaMarcas(d.body);
   (function w(n){[...n.childNodes].forEach(c=>{
     if(c.nodeType===1){w(c);if(!ok.has(c.tagName))c.replaceWith(...c.childNodes);else[...c.attributes].forEach(a=>{if(!(c.tagName==="MARK"&&a.name==="class"&&/^g[1-3]$/.test(a.value))&&!(c.tagName==="BLOCKQUOTE"&&a.name==="class"&&a.value==="bar"))c.removeAttribute(a.name);});}
     else if(c.nodeType!==3)c.remove();
@@ -3527,7 +3558,17 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="86";
+document.addEventListener("paste",e=>{
+  const t=e.target&&e.target.closest&&e.target.closest(".rt");if(!t)return;
+  const cd=e.clipboardData;if(!cd)return;const h=cd.getData("text/html");if(!h||!/<\w/.test(h))return;
+  try{
+    const dd=new DOMParser().parseFromString(h,"text/html");dd.querySelectorAll("style,script,meta,link,title,xml").forEach(x=>x.remove());
+    const f=dd.body.innerHTML.replace(/<!--[\s\S]*?-->/g,"");
+    const out=limpa(f);if(!out||!out.replace(/<[^>]*>/g,"").trim())return;
+    e.preventDefault();document.execCommand("insertHTML",false,out);
+  }catch(x){}
+});
+const VER="87";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
