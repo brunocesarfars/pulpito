@@ -2443,9 +2443,10 @@ document.addEventListener("selectionchange",()=>{
   g.classList.toggle("show",!!(el&&el.closest(".bl[data-b]")));
 });
 function bvLista(s){
-  const o=[],vis=new Set(),add=(ref,t)=>{ref=(ref||"").trim();if(!ref)return;const k=norm(ref);if(vis.has(k))return;vis.add(k);o.push({ref,t:t||textoRef(ref)});};
-  if(s.base)add(s.base,"");
-  s.topicos.forEach(t=>{if(t.ref)add(t.ref,"");t.blocos.forEach(b=>{if(b.tipo==="biblico"&&(b.ref||b.t))add(b.ref,b.t);});});
+  const o=[],vis=new Set(),k0=r=>norm(r).replace(/[\u2010-\u2015\u2212]/g,"-").replace(/\s+/g,"").replace(/[“"].*$/,"");
+  const add=(ref,t,onde)=>{ref=(ref||"").trim();if(!ref)return;const k=k0(ref);if(vis.has(k))return;vis.add(k);o.push({ref,t:t||textoRef(ref),onde});};
+  if(s.base)add(s.base,"","Texto base");
+  s.topicos.forEach(t=>{const nm=t.titulo||"Tópico";if(t.ref)add(t.ref,"",nm);t.blocos.forEach(b=>{if(b.tipo==="biblico"&&(b.ref||b.t))add(b.ref,b.t,nm);});});
   return o;
 }
 function bvDe(s,t){
@@ -3372,7 +3373,7 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
   else if(a==="psheet"){P.sheet=!P.sheet;desenharPregar();}
   else if(a==="evpick"){const m=$("ev-m");if(m){m.value=v||"";const l=$("ev-list");if(l)l.innerHTML=evLista(($("ev-q")||{}).value);}}
   else if(a==="bvlist"){const L=bvLista(sermao(P.id)),cur=(bvDe(sermao(P.id),sermao(P.id).topicos[P.i])||{}).ref;
-    $("mb").innerHTML=`<h3>Versículos do sermão</h3><div class="rows">${L.map((x,i)=>`<button class="row${x.ref===cur?" on":""}" data-a="bvsel" data-v="${i}" style="width:100%;text-align:left"><span><b>${esc(x.ref)}</b><small style="display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((x.t||"").replace(/\n/g," ").slice(0,90))}</small></span></button>`).join("")}</div><div class="bar" style="margin-top:12px"><button class="btn" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
+    $("mb").innerHTML=`<h3>Versículos do sermão</h3><div class="rows">${L.map((x,i)=>`<button class="row${x.ref===cur?" on":""}" data-a="bvsel" data-v="${i}" style="width:100%;text-align:left"><span><b>${esc(x.ref)}</b><small style="display:block;color:var(--gold);font-weight:700">${esc(x.onde||"")}</small></span></button>`).join("")}</div><div class="bar" style="margin-top:12px"><button class="btn" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
   else if(a==="bvsel"){const x=bvLista(sermao(P.id))[+v];if(x){P.bvRef=x.ref;P.sheet=true;}fechar();desenharPregar();}
   else if(a==="lista")abrirListaT();
   else if(a==="irt"){fechar();P.i=+v;P.sheet=false;P.bvRef=null;if(P.roll){const e=$("tp"+v);if(e)e.scrollIntoView({behavior:"smooth",block:"start"});}else desenharPregar();}
@@ -3512,7 +3513,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="84";
+const VER="85";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
