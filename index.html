@@ -808,6 +808,9 @@ a.btn{text-decoration:none;color:var(--text);align-items:center}
 /* ---------- Livros da Bíblia ---------- */
 const LIVROS=["Gênesis","Êxodo","Levítico","Números","Deuteronômio","Josué","Juízes","Rute","1 Samuel","2 Samuel","1 Reis","2 Reis","1 Crônicas","2 Crônicas","Esdras","Neemias","Ester","Jó","Salmos","Provérbios","Eclesiastes","Cantares","Isaías","Jeremias","Lamentações","Ezequiel","Daniel","Oseias","Joel","Amós","Obadias","Jonas","Miqueias","Naum","Habacuque","Sofonias","Ageu","Zacarias","Malaquias","Mateus","Marcos","Lucas","João","Atos","Romanos","1 Coríntios","2 Coríntios","Gálatas","Efésios","Filipenses","Colossenses","1 Tessalonicenses","2 Tessalonicenses","1 Timóteo","2 Timóteo","Tito","Filemom","Hebreus","Tiago","1 Pedro","2 Pedro","1 João","2 João","3 João","Judas","Apocalipse"];
 const ABREV={gn:0,ex:1,lv:2,nm:3,dt:4,js:5,jz:6,rt:7,"1sm":8,"2sm":9,"1rs":10,"2rs":11,"1cr":12,"2cr":13,ed:14,ne:15,et:16,job:17,sl:18,salmo:18,pv:19,proverbio:19,ec:20,ct:21,canticos:21,is:22,jr:23,lm:24,ez:25,dn:26,os:27,jl:28,am:29,ob:30,jn:31,mq:32,na:33,hc:34,sf:35,ag:36,zc:37,ml:38,mt:39,mc:40,lc:41,jo:42,at:43,rm:44,"1co":45,"2co":46,gl:47,ef:48,fp:49,fl:49,cl:50,"1ts":51,"2ts":52,"1tm":53,"2tm":54,tt:55,fm:56,hb:57,tg:58,"1pe":59,"2pe":60,"1jo":61,"2jo":62,"3jo":63,jd:64,ap:65,gen:0,exo:1,mar:40,luc:41,joao:42,rom:44,gal:47,efe:48,fil:49,col:50,heb:57,tia:58,apoc:65};
+const SEMNUM=/^\s*(introdu[cç][aã]o|conclus[aã]o)\b/i;
+function numT(s,i){const t=s.topicos[i];if(!t||SEMNUM.test(t.titulo||""))return"";let n=0;for(let k=0;k<=i;k++)if(!SEMNUM.test(s.topicos[k].titulo||""))n++;return String(n);}
+const nT=(s,i,suf)=>{const n=numT(s,i);return n?n+(suf||""):"";};
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const MAPA={};LIVROS.forEach((n,i)=>{MAPA[norm(n).replace(/\s/g,"")]=i;});Object.assign(MAPA,ABREV);
 function livroDe(ref){
@@ -1560,7 +1563,7 @@ function renderEdit(y){
     <input class="in" id="f-min" type="number" min="1" max="300" inputmode="numeric" value="${tempos.includes(s.min)?"":s.min}" placeholder="outro" aria-label="Outro tempo em minutos"></div>
   <label class="f">Tempo por tópico (opcional)</label>
   <p class="meta" style="margin:-4px 0 6px">Defina quantos minutos quer em cada parte. Em branco, o app calcula pelo tamanho do texto. Na pregação, a barrinha do tópico vai enchendo e fica vermelha quando o tempo dele acaba.</p>
-  ${(()=>{const o=orcT(s);return s.topicos.map((t,i)=>`<div class="hist tmr"><span>${i+1}. ${esc(t.titulo||"Tópico sem título")}</span><span class="tmo"><input class="in" id="tmin-${t.id}" type="number" step="0.5" min="0.5" max="300" inputmode="decimal" value="${t.min>0?t.min:""}" placeholder="${(Math.round(o[i]/6000)/10).toString().replace(".",",")}" aria-label="Minutos do tópico ${i+1}"><small>min</small></span></div>`).join("")})()}
+  ${(()=>{const o=orcT(s);return s.topicos.map((t,i)=>`<div class="hist tmr"><span>${nT(s,i,". ")}${esc(t.titulo||"Tópico sem título")}</span><span class="tmo"><input class="in" id="tmin-${t.id}" type="number" step="0.5" min="0.5" max="300" inputmode="decimal" value="${t.min>0?t.min:""}" placeholder="${(Math.round(o[i]/6000)/10).toString().replace(".",",")}" aria-label="Minutos do tópico ${i+1}"><small>min</small></span></div>`).join("")})()}
   <p class="meta" id="tmsum">${resumoTmin(s)}</p>
   <button class="add" style="height:44px" data-a="tminauto">Distribuir automático</button>
   <label class="f">Eventos vinculados</label>
@@ -1570,7 +1573,7 @@ function renderEdit(y){
   h+=`<div class="gh" style="margin-top:14px">Tópicos · ${s.topicos.length}</div>`;
   s.topicos.forEach((t,i)=>{
     const ab=V.ab.has(t.id),pw=palT(t);
-    h+=`<div class="tp ${ab?"open":""}" data-t="${t.id}"><div class="tph" data-a="tog" data-v="${t.id}"><span class="num">${i+1}</span><span class="tt ${t.titulo?"":"vazio"}">${esc(t.titulo||"Tópico sem título")}${pw?`<small class="tmin">~${minEst(pw)} min</small>`:""}</span>${t.ref?`<span class="rf">${esc(t.ref)}</span>`:""}<span class="cv">⌄</span></div>
+    h+=`<div class="tp ${ab?"open":""}" data-t="${t.id}"><div class="tph" data-a="tog" data-v="${t.id}"><span class="num">${numT(s,i)||"·"}</span><span class="tt ${t.titulo?"":"vazio"}">${esc(t.titulo||"Tópico sem título")}${pw?`<small class="tmin">~${minEst(pw)} min</small>`:""}</span>${t.ref?`<span class="rf">${esc(t.ref)}</span>`:""}<span class="cv">⌄</span></div>
     <div class="tpb"><input class="in tin" data-f="titulo" placeholder="Título do tópico" value="${esc(t.titulo)}" aria-label="Título do tópico ${i+1}">
       <div class="refrow"><input class="in rf2" data-f="ref" placeholder="Versículo (ex.: Marcos 4:37)" value="${esc(t.ref)}" aria-label="Versículo do tópico ${i+1}"><button class="btn sm" data-a="pick" data-k="topico" data-v="${t.id}">📚 Bíblia</button><button class="btn sm" data-a="tmais" aria-label="Opções do tópico">⋯</button></div><div class="hint" data-hint>${esc(livroDe(t.ref)||"")}</div>${t.dica&&!t.blocos.length?`<p class="dica">💡 ${esc(t.dica)}</p>`:""}
       <div class="tools tmenu"><button data-a="sobe" data-v="${t.id}" aria-label="Mover tópico para cima">▲</button><button data-a="desce" data-v="${t.id}" aria-label="Mover tópico para baixo">▼</button>${i>0?`<button class="tx" data-a="tjunta" data-v="${t.id}">⤒ Juntar ao anterior</button>`:""}<button data-a="delt" data-v="${t.id}">✕ Excluir tópico</button></div>
@@ -2462,17 +2465,17 @@ function desenharPregar(){
     <div class="pill tm2"><small>TEMPO DE MENSAGEM</small><b id="time">00:00</b><button id="go" data-a="go" aria-label="Iniciar ou pausar">▶</button></div>
     <button class="ib pl-btn" data-a="lista" aria-label="Lista de tópicos">${ico("list",20)}</button><button class="ib" data-a="ajustes" aria-label="Ajustes">⚙</button></div>
   <div class="ptop" id="ptop">${n&&(!roll||n>1)?s.topicos.map((x,i)=>`<button class="${i<P.i?"done":i===P.i?"cur":""}" style="--w:${Math.round(P.orc[i]/1000)};--p:${i<P.i?1:0}" data-a="irt" data-v="${i}" aria-label="Tópico ${i+1}: ${esc(x.titulo||"")}"></button>`).join(""):""}<i id="tmark"></i></div>
-  <div class="pmeta"><span>TÓPICO ${n?P.i+1:0} DE ${n}${P.ensaio?" · ENSAIO":""}<b id="tpt" class="tpt"></b></span>${prox?`<button data-a="lista">Próximo: ${esc(prox.titulo)} ⌄</button>`:(n?`<button data-a="lista">Último tópico ⌄</button>`:"")}</div>
+  <div class="pmeta"><span>${numT(s,P.i)?"TÓPICO "+numT(s,P.i)+" DE "+s.topicos.filter(z=>!SEMNUM.test(z.titulo||"")).length:"TÓPICO "+(P.i+1)+" DE "+n}${P.ensaio?" · ENSAIO":""}<b id="tpt" class="tpt"></b></span>${prox?`<button data-a="lista">Próximo: ${esc(prox.titulo)} ⌄</button>`:(n?`<button data-a="lista">Último tópico ⌄</button>`:"")}</div>
   <div class="pcont"><div class="pc">`;
   if(!t)h+=`<div class="vz">Esta mensagem ainda não tem tópicos.</div>`;
   else{
     const ide=s.ideia&&s.ideia.trim()?`<div class="ideiac"><small>IDEIA CENTRAL</small><p>${esc(s.ideia.trim())}</p></div>`:"";
-    if(roll)h+=`${s.titulo?`<h1>${esc(s.titulo)}</h1>`:""}${ide}`+s.topicos.map((x,k)=>`${n>1||(x.titulo&&x.titulo!=="Texto do sermão")?`<h2 class="rh" id="tp${k}">${n>1?(k+1)+". ":""}${esc(x.titulo||"")}</h2>`:`<span id="tp${k}"></span>`}${x.blocos.map(blocoPreg).join("")}`).join("");
-    else h+=`<h1>${P.i+1}. ${esc(t.titulo)}</h1>${P.i===0&&s.titulo?`<div class="sr">${esc(s.titulo)}</div>`:`<div class="sr"></div>`}${P.i===0?ide:""}${t.blocos.map(blocoPreg).join("")||`<div class="vz">Sem anotações neste tópico.</div>`}`;
+    if(roll)h+=`${s.titulo?`<h1>${esc(s.titulo)}</h1>`:""}${ide}`+s.topicos.map((x,k)=>`${n>1||(x.titulo&&x.titulo!=="Texto do sermão")?`<h2 class="rh" id="tp${k}">${n>1?nT(s,k,". "):""}${esc(x.titulo||"")}</h2>`:`<span id="tp${k}"></span>`}${x.blocos.map(blocoPreg).join("")}`).join("");
+    else h+=`<h1>${nT(s,P.i,". ")}${esc(t.titulo)}</h1>${P.i===0&&s.titulo?`<div class="sr">${esc(s.titulo)}</div>`:`<div class="sr"></div>`}${P.i===0?ide:""}${t.blocos.map(blocoPreg).join("")||`<div class="vz">Sem anotações neste tópico.</div>`}`;
   }
   h+=`</div></div>`;
   if(bv)h+=`<div class="sheet"><button class="sh1" id="psh" data-a="psheet">${sheetIn(bv)}</button>${bvLista(s).length>1?`<button class="shl" data-a="bvlist" aria-label="Escolher outro versículo">${ico("list",18)||"☰"}</button>`:""}</div>`;
-  h+=`<div class="prail"><div class="rh2"><small>TÓPICOS</small><button class="rtog" data-a="railt" aria-label="Esconder ou mostrar os tópicos">${ico("chev",20)}</button></div>${s.topicos.map((x,i)=>`<button class="${i===P.i?"on":""}" data-a="irt" data-v="${i}"><span class="num">${i+1}</span><span>${esc(x.titulo||"Sem título")}</span></button>`).join("")}</div>
+  h+=`<div class="prail"><div class="rh2"><small>TÓPICOS</small><button class="rtog" data-a="railt" aria-label="Esconder ou mostrar os tópicos">${ico("chev",20)}</button></div>${s.topicos.map((x,i)=>`<button class="${i===P.i?"on":""}" data-a="irt" data-v="${i}"><span class="num">${numT(s,i)||"·"}</span><span>${esc(x.titulo||"Sem título")}</span></button>`).join("")}</div>
   <div class="pside"><button class="sa2" data-a="ant" ${P.i<=0?"disabled":""} aria-label="Tópico anterior">${ico("chev",26)}<small>Anterior</small></button>${P.i>=n-1?`<button class="sn2" data-a="sair" aria-label="Finalizar pregação"><span style="font-size:30px;line-height:1">✓</span><b>Finalizar</b><small>${n?n+" de "+n:""}</small></button>`:`<button class="sn2" data-a="prox" aria-label="Próximo tópico">${ico("chev",34)}<b>Próximo</b><small>${n?P.i+1+" de "+n:""}</small></button>`}</div>
   <div class="pnav"><button class="btn" data-a="ant" ${P.i<=0?"disabled style='opacity:.4'":""}>‹ Anterior</button>${P.i>=n-1?`<button class="btn gold" data-a="sair">Finalizar ✓</button>`:`<button class="btn gold" data-a="prox">Próximo ›</button>`}</div>`;
   $("preach").innerHTML=h;
@@ -2523,7 +2526,7 @@ function atualizar(){
 function irTopico(d){if(P.roll)return;const s=sermao(P.id),j=P.i+d;if(j<0||j>=s.topicos.length)return;P.i=j;P.sheet=false;P.bvRef=null;desenharPregar();}
 function abrirListaT(){
   const s=sermao(P.id);
-  $("mb").innerHTML=`<h3>Tópicos</h3><div class="lista">${s.topicos.map((t,i)=>`<button data-a="irt" data-v="${i}">${i+1}. ${esc(t.titulo)}${t.ref?` <span class="rf">${esc(t.ref)}</span>`:""}</button>`).join("")}</div><div class="bar"><button class="btn" data-a="fechar">Fechar</button></div>`;
+  $("mb").innerHTML=`<h3>Tópicos</h3><div class="lista">${s.topicos.map((t,i)=>`<button data-a="irt" data-v="${i}">${nT(s,i,". ")}${esc(t.titulo)}${t.ref?` <span class="rf">${esc(t.ref)}</span>`:""}</button>`).join("")}</div><div class="bar"><button class="btn" data-a="fechar">Fechar</button></div>`;
   $("modal").classList.add("show");
 }
 function abrirCores(){
@@ -2625,7 +2628,7 @@ function exportarDOC(s){
   h+=`<h1>${H(s.titulo||"Sem título")}</h1><p class="r">${[s.base&&"Texto base: "+s.base,s.assunto,s.min&&s.min+" min"].filter(Boolean).map(H).join(" · ")}</p>`;
   if(s.ideia&&s.ideia.trim())h+=`<p><b>Ideia central:</b> ${H(s.ideia.trim())}</p>`;
   s.topicos.forEach((t,i)=>{
-    h+=`<h2>${i+1}. ${H(t.titulo)}${t.ref?` <span class="r">(${H(t.ref)})</span>`:""}</h2>`;
+    h+=`<h2>${nT(s,i,". ")}${H(t.titulo)}${t.ref?` <span class="r">(${H(t.ref)})</span>`:""}</h2>`;
     t.blocos.forEach(b=>{
       if(b.tipo==="biblico")h+=`<blockquote><b>${H(b.ref)}</b><br>${H((b.t||textoRef(b.ref)||"")).replace(/\n/g,"<br>")}</blockquote>`;
       else if(b.tipo==="lista")h+=`<ul>${(b.t||"").split("\n").filter(x=>x.trim()).map(x=>`<li>${H(x)}</li>`).join("")}</ul>`;
@@ -2699,7 +2702,7 @@ function bselTopico(){
 }
 function abrirBselMover(){
   const s=cur();
-  $("mb").innerHTML=`<h3>Mover para qual tópico?</h3><div class="lista">${s.topicos.map((t,i)=>`<button data-a="bsel-para" data-v="${t.id}">${i+1}. ${esc(t.titulo||"Tópico sem título")}</button>`).join("")}</div><div class="bar"><button class="btn" data-a="fechar">Cancelar</button></div>`;
+  $("mb").innerHTML=`<h3>Mover para qual tópico?</h3><div class="lista">${s.topicos.map((t,i)=>`<button data-a="bsel-para" data-v="${t.id}">${nT(s,i,". ")}${esc(t.titulo||"Tópico sem título")}</button>`).join("")}</div><div class="bar"><button class="btn" data-a="fechar">Cancelar</button></div>`;
   $("modal").classList.add("show");
 }
 function selParaTopico(){
@@ -2838,7 +2841,7 @@ async function exportarPDF(s,opc){
     nec(30);y+=2;
     const cy=y+4.6;
     doc.setFillColor(...OURO);doc.circle(M+4.6,cy,4.6,"F");
-    doc.setFont("helvetica","bold");doc.setFontSize(12);doc.setTextColor(...PRETO);doc.text(String(i+1),M+4.6,cy+1.6,{align:"center"});
+    doc.setFont("helvetica","bold");doc.setFontSize(12);doc.setTextColor(...PRETO);doc.text(numT(s,i)||"•",M+4.6,cy+1.6,{align:"center"});
     doc.setFont("helvetica","bold");doc.setFontSize(15.5);doc.setTextColor(...PRETO);
     const tt=doc.splitTextToSize(lat((t.titulo||"Tópico").replace(/^\s*(\d{1,2}|[IVX]{1,5})\s*[\.\)\-–—:]\s+/,"")||"Tópico"),CW-48);
     tt.forEach((l,k)=>{doc.text(l,M+13,y+6+k*6.6);});
@@ -3509,7 +3512,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="83";
+const VER="84";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
