@@ -181,7 +181,9 @@ body.sem-nav .app{padding-bottom:40px}
 .pc .vz{color:var(--muted);text-align:center;padding:50px 0}
 .pnav{display:flex;gap:10px;padding:8px 14px calc(10px + env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto}
 .pnav .btn{flex:1;height:48px}
-.sheet{max-width:560px;width:calc(100% - 24px);margin:0 auto 4px;background:var(--card);border:1px solid var(--gold-line);border-radius:16px;padding:10px 14px;text-align:left}
+.sheet{max-width:560px;width:calc(100% - 24px);margin:0 auto 4px;background:var(--card);border:1px solid var(--gold-line);border-radius:16px;padding:10px 14px;text-align:left;position:relative}
+.sheet .sh1{display:block;width:100%;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;padding-right:44px}
+.sheet .shl{position:absolute;top:6px;right:6px;width:38px;height:38px;border-radius:12px;border:1px solid var(--gold-line);background:var(--bg);color:var(--gold);font-size:18px;display:flex;align-items:center;justify-content:center}
 .sheet small{display:block;font-size:10px;letter-spacing:.1em;color:var(--gold);font-weight:700}
 .sheet b{font-family:var(--display)}
 .sheet p{font-size:15px;color:var(--ink2);margin-top:4px;max-height:22vh;overflow-y:auto;white-space:pre-wrap}
@@ -2317,10 +2319,20 @@ function abrirEvento(id,ds,msgId){
   <div class="row"><div style="flex:1"><label class="f" for="ev-d">Data</label><input class="in" id="ev-d" type="date" value="${e?e.data:(ds||hoje())}"></div><div style="flex:1"><label class="f" for="ev-hb">Hora</label><button type="button" class="hbtn" id="ev-hb" data-a="hpick"><span id="hdisp">${e&&e.hora?e.hora:"Sem hora"}</span><small>▾</small></button><input id="ev-h" type="hidden" value="${e?e.hora||"":""}"></div></div><div id="tp"></div>
   <label class="f" for="ev-l">Local</label><input class="in" id="ev-l" placeholder="Igreja ou local" value="${esc(e?e.local||"":"")}">
   <label class="f" for="ev-te">Tema</label><input class="in" id="ev-te" placeholder="Tema do evento" value="${esc(e?e.tema||"":"")}">
-  <label class="f" for="ev-m">Mensagem vinculada</label><select class="in" id="ev-m"><option value="">Nenhuma</option>${db.sermoes.map(s=>`<option value="${s.id}" ${EV.msgId===s.id?"selected":""}>${esc(s.titulo||"Sem título")}</option>`).join("")}</select>
+  <label class="f" for="ev-q">Mensagem vinculada</label>
+  <input type="hidden" id="ev-m" value="${esc(EV.msgId||"")}">
+  <input class="in" id="ev-q" type="search" placeholder="Buscar mensagem pelo nome…" autocomplete="off">
+  <div id="ev-list" class="rows" style="max-height:34vh;overflow-y:auto;margin-top:6px">${evLista("")}</div>
   <div class="bar" style="margin-top:14px"><button class="btn gold" data-a="evok">Salvar</button><button class="btn" data-a="fechar">Cancelar</button></div>`;
   $("modal").classList.add("show");
 }
+function evLista(q){
+  q=norm(q||"");const cur=($("ev-m")||{}).value!==undefined?$("ev-m").value:(EV&&EV.msgId)||"";
+  const L=db.sermoes.slice().sort((a,b)=>(b.at||0)-(a.at||0)).filter(x=>!q||norm(x.titulo||"").includes(q));
+  const it=(id,t,sub)=>`<button class="row${id===cur?" on":""}" data-a="evpick" data-v="${id}" style="width:100%;text-align:left"><span><b>${esc(t)}</b>${sub?`<small style="display:block;color:var(--muted)">${esc(sub)}</small>`:""}</span>${id===cur?"<span>✓</span>":""}</button>`;
+  return it("","Nenhuma","")+L.map(x=>it(x.id,x.titulo||"Sem título",[x.pasta,x.base].filter(Boolean).join(" · "))).join("")||"";
+}
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="ev-q"){const l=$("ev-list");if(l)l.innerHTML=evLista(e.target.value);}});
 function horaSet(h,m){
   const v=h===null?"":pad(h)+":"+pad(m||0);$("ev-h").value=v;$("hdisp").textContent=v||"Sem hora";
   if($("tp").innerHTML)horaDesenha();
@@ -2357,6 +2369,25 @@ function fase(rest,total){
   return"green";
 }
 function elapsed(){return P.acc+(P.t0?Date.now()-P.t0:0);}
+function pregSalva(){
+  try{if(!P||P.pv){return;}const c=document.querySelector(".pcont");
+    localStorage.setItem(nsk("pulpito.preg"),JSON.stringify({id:P.id,i:P.i,acc:elapsed(),tt:P.tt,ens:!!P.ensaio,bv:P.bvRef||null,sc:c?c.scrollTop:0,ts:Date.now()}));}catch(e){}
+}
+function pregLimpa(){try{localStorage.removeItem(nsk("pulpito.preg"));}catch(e){}}
+function pregRetoma(){
+  let d=null;try{d=JSON.parse(localStorage.getItem(nsk("pulpito.preg"))||"null");}catch(e){}
+  if(!d||!d.id||Date.now()-d.ts>8*36e5){pregLimpa();return;}
+  const s=sermao(d.id);if(!s){pregLimpa();return;}
+  P={id:d.id,i:Math.min(Math.max(0,d.i|0),Math.max(0,s.topicos.length-1)),total:s.min*60000,acc:+d.acc||0,t0:null,fase:null,sheet:false,tt:d.tt&&typeof d.tt==="object"?d.tt:{},lt:null,ensaio:!!d.ens,a5:false,a1:false,ovd:{},orc:orcT(s),bvRef:d.bv||null};
+  const r=P.total-P.acc;if(r<=5*60000)P.a5=true;if(r<=60000)P.a1=true;
+  $("preach").classList.add("show");document.body.style.overflow="hidden";
+  desenharPregar();atualizar();tick=setInterval(atualizar,250);travarTela();
+  const c=document.querySelector(".pcont");if(c&&d.sc)setTimeout(()=>{c.scrollTop=d.sc;},50);
+  toast("Pregação retomada de onde você parou. Toque em ▶ para continuar o tempo.",5000);
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pregSalva();});
+window.addEventListener("pagehide",pregSalva);
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 function bip(alto){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=alto?880:660;g.gain.value=.15;o.start();o.stop(ac.currentTime+.2);}catch(e){}}
 function alertaTempo(m){try{if(db.cfg.som){navigator.vibrate&&navigator.vibrate([250,120,250,120,250]);bip(true);}}catch(e){}toast(m,3500);}
 function aviso(f){if(!db.cfg.som)return;try{navigator.vibrate&&navigator.vibrate(f==="over"?[300,100,300]:200);}catch(e){}bip(RANK[f]>=3);}
@@ -2408,7 +2439,14 @@ document.addEventListener("selectionchange",()=>{
   const an=sel.getRangeAt(0).commonAncestorContainer,el=an.nodeType===1?an:an.parentElement;
   g.classList.toggle("show",!!(el&&el.closest(".bl[data-b]")));
 });
+function bvLista(s){
+  const o=[],vis=new Set(),add=(ref,t)=>{ref=(ref||"").trim();if(!ref)return;const k=norm(ref);if(vis.has(k))return;vis.add(k);o.push({ref,t:t||textoRef(ref)});};
+  if(s.base)add(s.base,"");
+  s.topicos.forEach(t=>{if(t.ref)add(t.ref,"");t.blocos.forEach(b=>{if(b.tipo==="biblico"&&(b.ref||b.t))add(b.ref,b.t);});});
+  return o;
+}
 function bvDe(s,t){
+  if(P&&P.bvRef){const x=bvLista(s).find(z=>z.ref===P.bvRef);if(x)return{ref:x.ref,t:x.t||textoRef(x.ref)};}
   let bv=t&&(t.blocos.find(b=>b.tipo==="biblico"&&(b.t||b.ref))||(t.ref?{ref:t.ref,t:""}:null));
   if(!bv&&s.base)bv={ref:s.base,t:""};
   return bv?{ref:bv.ref,t:bv.t||textoRef(bv.ref)}:null;
@@ -2433,7 +2471,7 @@ function desenharPregar(){
     else h+=`<h1>${P.i+1}. ${esc(t.titulo)}</h1>${P.i===0&&s.titulo?`<div class="sr">${esc(s.titulo)}</div>`:`<div class="sr"></div>`}${P.i===0?ide:""}${t.blocos.map(blocoPreg).join("")||`<div class="vz">Sem anotações neste tópico.</div>`}`;
   }
   h+=`</div></div>`;
-  if(bv)h+=`<button class="sheet" id="psh" data-a="psheet">${sheetIn(bv)}</button>`;
+  if(bv)h+=`<div class="sheet"><button class="sh1" id="psh" data-a="psheet">${sheetIn(bv)}</button>${bvLista(s).length>1?`<button class="shl" data-a="bvlist" aria-label="Escolher outro versículo">${ico("list",18)||"☰"}</button>`:""}</div>`;
   h+=`<div class="prail"><div class="rh2"><small>TÓPICOS</small><button class="rtog" data-a="railt" aria-label="Esconder ou mostrar os tópicos">${ico("chev",20)}</button></div>${s.topicos.map((x,i)=>`<button class="${i===P.i?"on":""}" data-a="irt" data-v="${i}"><span class="num">${i+1}</span><span>${esc(x.titulo||"Sem título")}</span></button>`).join("")}</div>
   <div class="pside"><button class="sa2" data-a="ant" ${P.i<=0?"disabled":""} aria-label="Tópico anterior">${ico("chev",26)}<small>Anterior</small></button>${P.i>=n-1?`<button class="sn2" data-a="sair" aria-label="Finalizar pregação"><span style="font-size:30px;line-height:1">✓</span><b>Finalizar</b><small>${n?n+" de "+n:""}</small></button>`:`<button class="sn2" data-a="prox" aria-label="Próximo tópico">${ico("chev",34)}<b>Próximo</b><small>${n?P.i+1+" de "+n:""}</small></button>`}</div>
   <div class="pnav"><button class="btn" data-a="ant" ${P.i<=0?"disabled style='opacity:.4'":""}>‹ Anterior</button>${P.i>=n-1?`<button class="btn gold" data-a="sair">Finalizar ✓</button>`:`<button class="btn gold" data-a="prox">Próximo ›</button>`}</div>`;
@@ -2444,7 +2482,7 @@ function desenharPregar(){
   if(roll&&c&&n>1)c.onscroll=()=>{
     const lim=c.getBoundingClientRect().top+c.clientHeight*.25;let k=0;
     s.topicos.forEach((x,j)=>{const e=$("tp"+j);if(e&&e.getBoundingClientRect().top<=lim)k=j;});
-    if(k!==P.i){P.i=k;pintaBarras();const sh=$("psh"),bb=bvDe(s,s.topicos[k]);if(sh&&bb)sh.innerHTML=sheetIn(bb);}
+    if(k!==P.i){P.i=k;P.bvRef=null;pintaBarras();const sh=$("psh"),bb=bvDe(s,s.topicos[k]);if(sh&&bb)sh.innerHTML=sheetIn(bb);}
   };
   const on=document.querySelector(".prail .on");if(on)on.scrollIntoView({block:"nearest"});
   atualizar();
@@ -2467,6 +2505,7 @@ function atualizar(){
   const el=elapsed(),rest=P.total-el,f=fase(rest,P.total),d=new Date();
   if(P.fase!==null&&P.t0&&RANK[f]>RANK[P.fase])aviso(f);
   P.fase=f;
+  if(!P.sv||Date.now()-P.sv>3000){P.sv=Date.now();pregSalva();}
   /* tempo real gasto em cada tópico (só conta com o cronômetro rodando) */
   {const agora=Date.now();if(P.t0){const tp=sermao(P.id).topicos[P.i];if(tp&&P.lt)P.tt[tp.id]=(P.tt[tp.id]||0)+(agora-P.lt);P.lt=agora;}else P.lt=null;}
   /* avisos: faltando 5 min e faltando 1 min (só em mensagens longas o bastante) */
@@ -2481,7 +2520,7 @@ function atualizar(){
   const tm=$("tmark");if(tm)tm.style.left=Math.min(100,el/P.total*100)+"%";
   $("go").textContent=P.t0?"❚❚":"▶";
 }
-function irTopico(d){if(P.roll)return;const s=sermao(P.id),j=P.i+d;if(j<0||j>=s.topicos.length)return;P.i=j;P.sheet=false;desenharPregar();}
+function irTopico(d){if(P.roll)return;const s=sermao(P.id),j=P.i+d;if(j<0||j>=s.topicos.length)return;P.i=j;P.sheet=false;P.bvRef=null;desenharPregar();}
 function abrirListaT(){
   const s=sermao(P.id);
   $("mb").innerHTML=`<h3>Tópicos</h3><div class="lista">${s.topicos.map((t,i)=>`<button data-a="irt" data-v="${i}">${i+1}. ${esc(t.titulo)}${t.ref?` <span class="rf">${esc(t.ref)}</span>`:""}</button>`).join("")}</div><div class="bar"><button class="btn" data-a="fechar">Fechar</button></div>`;
@@ -2523,7 +2562,7 @@ function ttLista(){
 }
 function sairPregar(semReg){
   const id=P.id,real=Math.round(elapsed()/60000),tt=ttLista(),ens=P.ensaio,tot=P.total,seg=Math.round(elapsed()/1000);
-  clearInterval(tick);P=null;$("preach").className="";$("preach").innerHTML="";document.body.style.overflow="";fechar();
+  clearInterval(tick);P=null;pregLimpa();$("preach").className="";$("preach").innerHTML="";document.body.style.overflow="";fechar();
   try{if(wake)wake.release();}catch(e){}wake=null;
   render();
   if(ens){if(seg>=20)abrirEnsaio(id,seg,tt,tot);return;}
@@ -3328,8 +3367,12 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
   else if(a==="prox")irTopico(1);
   else if(a==="ant")irTopico(-1);
   else if(a==="psheet"){P.sheet=!P.sheet;desenharPregar();}
+  else if(a==="evpick"){const m=$("ev-m");if(m){m.value=v||"";const l=$("ev-list");if(l)l.innerHTML=evLista(($("ev-q")||{}).value);}}
+  else if(a==="bvlist"){const L=bvLista(sermao(P.id)),cur=(bvDe(sermao(P.id),sermao(P.id).topicos[P.i])||{}).ref;
+    $("mb").innerHTML=`<h3>Versículos do sermão</h3><div class="rows">${L.map((x,i)=>`<button class="row${x.ref===cur?" on":""}" data-a="bvsel" data-v="${i}" style="width:100%;text-align:left"><span><b>${esc(x.ref)}</b><small style="display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((x.t||"").replace(/\n/g," ").slice(0,90))}</small></span></button>`).join("")}</div><div class="bar" style="margin-top:12px"><button class="btn" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
+  else if(a==="bvsel"){const x=bvLista(sermao(P.id))[+v];if(x){P.bvRef=x.ref;P.sheet=true;}fechar();desenharPregar();}
   else if(a==="lista")abrirListaT();
-  else if(a==="irt"){fechar();P.i=+v;P.sheet=false;if(P.roll){const e=$("tp"+v);if(e)e.scrollIntoView({behavior:"smooth",block:"start"});}else desenharPregar();}
+  else if(a==="irt"){fechar();P.i=+v;P.sheet=false;P.bvRef=null;if(P.roll){const e=$("tp"+v);if(e)e.scrollIntoView({behavior:"smooth",block:"start"});}else desenharPregar();}
   else if(a==="ajustes")abrirAjustes();
   else if(a==="zerar"){P.acc=0;P.t0=null;P.fase=null;atualizar();fechar();toast("Tempo reiniciado");}
   else if(a==="temaP"){db.cfg.tema=(document.documentElement.dataset.tema==="claro")?"escuro":"claro";salvar();aplicaTema();abrirAjustes();}
@@ -3466,7 +3509,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="82";
+const VER="83";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
@@ -3845,7 +3888,7 @@ window.addEventListener("storage",e=>{
   if(e.key==="pulpito.acc"){location.reload();return;}
   if(e.key===lsk()&&e.newValue&&!SV.dirty){if(V.tela==="edit"||P)toast("Outra aba do Púlpito alterou os dados. Feche uma delas para evitar perder edições.",6000);else location.reload();}
 });
-render();carregaPropriasBiblias();
+render();carregaPropriasBiblias();try{pregRetoma();}catch(e){pregLimpa();}
 if(CORROMPIDO)setTimeout(()=>toast("Não consegui ler os dados deste aparelho. Guardei uma cópia deles e não apaguei nada. Restaure uma cópia em Mais.",7000),800);
 if(!db.cfg.nome&&!db.cfg.nomeAsk){db.cfg.nomeAsk=true;salvar();setTimeout(abrirNome,700);}
 async function verNova(){try{const r=await fetch("sw.js?_="+Date.now(),{cache:"no-store"}),t=await r.text(),m=t.match(/pulpito-v(\d+)/);if(m&&+m[1]>+VER)mostraAtualiza();}catch(e){}}
