@@ -182,6 +182,7 @@ body.sem-nav .app{padding-bottom:40px}
 .pnav{display:flex;gap:10px;padding:8px 14px calc(10px + env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto}
 .pnav .btn{flex:1;height:48px}
 .sheet{max-width:560px;width:calc(100% - 24px);margin:0 auto 4px;background:var(--card);border:1px solid var(--gold-line);border-radius:16px;padding:10px 14px;text-align:left;position:relative}
+.vchip{float:right;font-size:12px;font-weight:700;color:var(--gold);background:var(--bg);border:1px solid var(--gold-line);border-radius:10px;padding:4px 10px;margin-left:8px}
 .sheet .sh1{display:block;width:100%;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;padding-right:44px}
 .sheet .shl{position:absolute;top:6px;right:6px;width:38px;height:38px;border-radius:12px;border:1px solid var(--gold-line);background:var(--bg);color:var(--gold);font-size:18px;display:flex;align-items:center;justify-content:center}
 .sheet small{display:block;font-size:10px;letter-spacing:.1em;color:var(--gold);font-weight:700}
@@ -871,6 +872,16 @@ async function trocaVersao(v){
   db.cfg.versao=v;BN=null;salvar();
   if(V.tela==="edit")rerender();else render();
   refazSheet();
+}
+async function pvvSet(v){
+  if(v&&v!=="acf"&&!BIBS[v]){
+    const info=versList()[v];
+    try{
+      if(info.custom){const d=await idbGet(v);if(!d)throw 0;BIBS[v]=d;}
+      else{toast("Baixando "+info.n+"...",8000);const r=await fetch(VERS[v].f);if(!r.ok)throw 0;BIBS[v]=await r.json();}
+    }catch(e){toast("Não consegui carregar "+info.n+". Conecte à internet uma vez.",3200);return;}
+  }
+  if(!P)return;P.vv=v||null;fechar();desenharPregar();
 }
 async function cmpCarrega(v){
   const info=versList()[v];if(!info)return;
@@ -2417,7 +2428,8 @@ function grifar(n){
   rt.dispatchEvent(new Event("input",{bubbles:true}));
 }
 function blocoPreg(b){
-  if(b.tipo==="biblico")return `<div class="bl bib"><div class="bt"><span class="vlink" data-a="vref" data-v="${esc(b.ref)}">📖 ${esc(b.ref)} ↗</span></div>${(b.t||textoRef(b.ref))?`<div>${esc(b.t||textoRef(b.ref))}</div>`:""}</div>`;
+  if(b.tipo==="biblico"){const vv=P&&P.vv,tx=(vv&&textoRef(b.ref,vv))||b.t||textoRef(b.ref),vn=vv?(versList()[vv]||{}).n:"Versão";
+    return `<div class="bl bib"><div class="bt"><span class="vlink" data-a="vref" data-v="${esc(b.ref)}">📖 ${esc(b.ref)} ↗</span><button class="vchip" data-a="pvv" aria-label="Trocar versão do versículo">${esc(vn||"Versão")} ⌄</button></div>${tx?`<div>${esc(tx)}</div>`:""}</div>`;}
   if(b.tipo==="lista")return `<div class="bl"><ul>${b.t.split("\n").filter(x=>x.trim()).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`;
   if(b.tipo==="texto")return `<div class="bl${b.rec?" rec":""}" data-b="${b.id}">${limpa(b.t)}</div>`;
   if(b.tipo==="citacao")return `<div class="bl"><blockquote class="cit">“${esc(b.t)}”${b.aut?`<cite>— ${esc(b.aut)}</cite>`:""}</blockquote></div>`;
@@ -2450,10 +2462,10 @@ function bvLista(s){
   return o;
 }
 function bvDe(s,t){
-  if(P&&P.bvRef){const x=bvLista(s).find(z=>z.ref===P.bvRef);if(x)return{ref:x.ref,t:x.t||textoRef(x.ref)};}
+  if(P&&P.bvRef){const x=bvLista(s).find(z=>z.ref===P.bvRef);if(x)return{ref:x.ref,t:(P.vv&&textoRef(x.ref,P.vv))||x.t||textoRef(x.ref)};}
   let bv=t&&(t.blocos.find(b=>b.tipo==="biblico"&&(b.t||b.ref))||(t.ref?{ref:t.ref,t:""}:null));
   if(!bv&&s.base)bv={ref:s.base,t:""};
-  return bv?{ref:bv.ref,t:bv.t||textoRef(bv.ref)}:null;
+  return bv?{ref:bv.ref,t:(P&&P.vv&&textoRef(bv.ref,P.vv))||bv.t||textoRef(bv.ref)}:null;
 }
 const sheetIn=bv=>`<small>VERSÍCULO BASE</small><b>${esc(bv.ref||"")}</b>${bv.t?(P&&P.sheet?`<p>${esc(bv.t)}</p>`:`<div class="l1">${esc(bv.t.replace(/\n/g," "))}</div>`):""}`;
 function desenharPregar(){
@@ -3372,6 +3384,8 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
   else if(a==="ant")irTopico(-1);
   else if(a==="psheet"){P.sheet=!P.sheet;desenharPregar();}
   else if(a==="evpick"){const m=$("ev-m");if(m){m.value=v||"";const l=$("ev-list");if(l)l.innerHTML=evLista(($("ev-q")||{}).value);}}
+  else if(a==="pvv"){const L=versList();$("mb").innerHTML=`<h3>Versão dos versículos</h3><p class="meta" style="margin-bottom:8px">Muda só o que aparece agora, durante esta pregação. O texto salvo no sermão não é alterado.</p><div class="rows">${Object.keys(L).map(k=>`<button class="row${P.vv===k?" on":""}" data-a="pvvset" data-v="${k}" style="width:100%;text-align:left"><span><b>${esc(L[k].n)}</b><small style="display:block;color:var(--muted)">${esc(L[k].d||"")}</small></span></button>`).join("")}<button class="row" data-a="pvvset" data-v="" style="width:100%;text-align:left"><span><b>Como está salvo</b></span></button></div><div class="bar" style="margin-top:12px"><button class="btn" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
+  else if(a==="pvvset"){pvvSet(v);}
   else if(a==="bvlist"){const L=bvLista(sermao(P.id)),cur=(bvDe(sermao(P.id),sermao(P.id).topicos[P.i])||{}).ref;
     $("mb").innerHTML=`<h3>Versículos do sermão</h3><div class="rows">${L.map((x,i)=>`<button class="row${x.ref===cur?" on":""}" data-a="bvsel" data-v="${i}" style="width:100%;text-align:left"><span><b>${esc(x.ref)}</b><small style="display:block;color:var(--gold);font-weight:700">${esc(x.onde||"")}</small></span></button>`).join("")}</div><div class="bar" style="margin-top:12px"><button class="btn" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
   else if(a==="bvsel"){const x=bvLista(sermao(P.id))[+v];if(x){P.bvRef=x.ref;P.sheet=true;}fechar();desenharPregar();}
@@ -3513,7 +3527,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&P&&P.t0)t
 /* ---------- Conta e sincronização (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyCiEinc0Ex51nyU0nnQTgntq9n0XW2TrA8",authDomain:"pulpito-6c835.firebaseapp.com",projectId:"pulpito-6c835",storageBucket:"pulpito-6c835.firebasestorage.app",messagingSenderId:"657549377212",appId:"1:657549377212:web:57bc1daf0edf71018b9ab9"};
 const FBV="10.12.5";
-const VER="85";
+const VER="86";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
