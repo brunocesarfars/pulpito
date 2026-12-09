@@ -335,6 +335,14 @@ nav.nav button{font-size:11px;gap:1px}
 }
 /* ---- Pregar deitado (tablet e celular na horizontal) ---- */
 .prail,.pside,.pl-btn{display:none}
+.pfab{display:none}
+#preach.bol:not(.roll) .pfab{display:block}
+#preach.bol .pnav,#preach.bol .pside{display:none!important}
+#preach.bol:not(.roll) .pcont{padding-right:54px}
+.pfab button{position:fixed;right:max(8px,env(safe-area-inset-right));width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:22px;line-height:1;font-weight:700;background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:0 4px 14px -6px rgba(0,0,0,.5);opacity:.92;z-index:5}
+.pfab button.go{background:var(--gold);color:var(--gold-ink);border-color:transparent}
+.pfab button:disabled{opacity:.3}
+.pfab button svg{width:22px;height:22px}
 @media (orientation:landscape) and (min-width:640px){
   #preach.show{display:grid;grid-template-columns:230px minmax(0,1fr) 104px;grid-template-rows:auto auto 1fr auto;grid-template-areas:"bar bar bar" "prog prog prog" "rail cont side" "rail sheet side"}
   .pbar{grid-area:bar;max-width:none;margin:0;padding:10px 14px 8px;min-width:0}
@@ -362,6 +370,8 @@ nav.nav button{font-size:11px;gap:1px}
   #preach.show{grid-template-columns:minmax(0,1fr) 96px;grid-template-areas:"bar bar" "prog prog" "cont side" "sheet side"}
   .prail{display:none}.pl-btn{display:grid}
 }
+@media (orientation:landscape) and (min-width:640px){#preach.bol.show{grid-template-columns:230px minmax(0,1fr) 0}}
+@media (orientation:landscape) and (min-width:640px) and (max-width:820px){#preach.bol.show{grid-template-columns:minmax(0,1fr) 0}}
 @media (orientation:landscape) and (max-height:480px){
   .pbar{padding:6px 10px 5px;gap:6px}
   .pill{padding:2px 10px}.pill small{display:none}.pill b{font-size:22px}
@@ -1221,7 +1231,7 @@ function vCfg(c){
   o.fy=Math.round(vNum(c.fy,0,600,0));o.fo=Math.round(vNum(c.fo,0,600,0));o.fr=Math.round(vNum(c.fr,0,600,0));
   o.foto=fotoOk(c.foto)?c.foto:"";
   o.nome=typeof c.nome==="string"?c.nome.slice(0,24):"";o.nomeAsk=!!c.nomeAsk;
-  o.agr=typeof c.agr==="string"&&c.agr.length<=20?c.agr:"todos";
+  o.nav=c.nav==="grande"?"grande":"";o.agr=typeof c.agr==="string"&&c.agr.length<=20?c.agr:"todos";
   o.custom=(Array.isArray(c.custom)?c.custom:[]).filter(x=>x&&idOk(x.k)&&typeof x.n==="string"&&x.n.length<=12).slice(0,20).map(x=>({k:x.k,n:x.n}));
   return o;
 }
@@ -2638,6 +2648,13 @@ function bvDe(s,t){
   return bv?{ref:bv.ref,t:(P&&P.vv&&textoRef(bv.ref,P.vv))||bv.t||textoRef(bv.ref)}:null;
 }
 const sheetIn=bv=>`<small>VERSÍCULO BASE</small><b>${esc(bv.ref||"")}</b>${bv.t?(P&&P.sheet?`<p>${esc(bv.t)}</p>`:`<div class="l1">${esc(bv.t.replace(/\n/g," "))}</div>`):""}`;
+function posFab(){
+  const c=document.querySelector("#preach .pcont"),u=$("fup"),d=$("fdn");if(!c||!u||!d)return;
+  const r=c.getBoundingClientRect();if(!r.height)return;
+  u.style.top=Math.round(r.top+8)+"px";d.style.top=Math.round(r.bottom-44)+"px";
+}
+addEventListener("resize",()=>{if(typeof P!=="undefined"&&P)posFab();});
+addEventListener("orientationchange",()=>setTimeout(()=>{if(typeof P!=="undefined"&&P)posFab();},300));
 function desenharPregar(){
   const s=sermao(P.id),n=s.topicos.length,t=s.topicos[P.i],prox=s.topicos[P.i+1];
   const roll=s.modo==="rolagem";P.roll=roll;P.orc=orcT(s);
@@ -2661,10 +2678,11 @@ function desenharPregar(){
   h+=`<div class="prail"><div class="rh2"><small>TÓPICOS</small><button class="rtog" data-a="railt" aria-label="Esconder ou mostrar os tópicos">${ico("chev",20)}</button></div>${s.topicos.map((x,i)=>`<button class="${i===P.i?"on":""}" data-a="irt" data-v="${i}"><span class="num">${numT(s,i)||"·"}</span><span>${esc(x.titulo||"Sem título")}</span></button>`).join("")}</div>
   <div class="pside"><button class="sa2" data-a="ant" ${P.i<=0?"disabled":""} aria-label="Tópico anterior">${ico("chev",26)}<small>Anterior</small></button>${P.i>=n-1?`<button class="sn2" data-a="sair" aria-label="Finalizar pregação"><span style="font-size:30px;line-height:1">✓</span><b>Finalizar</b><small>${n?n+" de "+n:""}</small></button>`:`<button class="sn2" data-a="prox" aria-label="Próximo tópico">${ico("chev",34)}<b>Próximo</b><small>${n?P.i+1+" de "+n:""}</small></button>`}</div>
   <div class="pnav"><button class="btn" data-a="ant" ${P.i<=0?"disabled style='opacity:.4'":""}>‹ Anterior</button>${P.i>=n-1?`<button class="btn gold" data-a="sair">Finalizar ✓</button>`:`<button class="btn gold" data-a="prox">Próximo ›</button>`}</div>`;
+  h+=`<div class="pfab"><button id="fup" data-a="ant" ${P.i<=0?"disabled":""} aria-label="Tópico anterior">‹</button>${P.i>=n-1?`<button id="fdn" class="go" data-a="sair" aria-label="Finalizar pregação">✓</button>`:`<button id="fdn" class="go" data-a="prox" aria-label="Próximo tópico">›</button>`}</div>`;
   $("preach").innerHTML=h;
   $("preach").style.setProperty("--nf",db.cfg.fonte+"px");
   const c=document.querySelector(".pcont");if(c)c.scrollTop=st0;
-  P.rolled=roll;$("preach").classList.toggle("roll",roll);$("preach").classList.toggle("railoff",!!db.cfg.rail&&!roll);linkaRefs(document.querySelector(".pcont"));
+  P.rolled=roll;$("preach").classList.toggle("roll",roll);$("preach").classList.toggle("bol",db.cfg.nav!=="grande");posFab();$("preach").classList.toggle("railoff",!!db.cfg.rail&&!roll);linkaRefs(document.querySelector(".pcont"));
   if(roll&&c&&n>1)c.onscroll=()=>{
     const lim=c.getBoundingClientRect().top+c.clientHeight*.25;let k=0;
     s.topicos.forEach((x,j)=>{const e=$("tp"+j);if(e&&e.getBoundingClientRect().top<=lim)k=j;});
@@ -2699,7 +2717,7 @@ function atualizar(){
     if(!P.a5&&P.total>=10*60000&&rest<=5*60000&&rest>0){P.a5=true;alertaTempo("Faltam 5 minutos");}
     if(!P.a1&&P.total>=3*60000&&rest<=60000&&rest>0){P.a1=true;alertaTempo("Falta 1 minuto");}
   }
-  $("preach").className="show ph-"+f+(f==="over"?" over":"")+(P.roll?" roll":"")+(db.cfg.rail&&!P.roll?" railoff":"");
+  $("preach").className="show ph-"+f+(f==="over"?" over":"")+(P.roll?" roll":"")+(db.cfg.rail&&!P.roll?" railoff":"")+(db.cfg.nav!=="grande"?" bol":"");
   $("hora").textContent=pad(d.getHours())+":"+pad(d.getMinutes());
   $("time").textContent=db.cfg.modo==="regressivo"?(f==="over"?"+"+fmt(-rest):fmt(rest)):fmt(el);
   pintaBarras();
@@ -2729,6 +2747,7 @@ function abrirAjustes(){
   $("mb").innerHTML=`<h3>Opções</h3><div class="rows opcs">
   ${linha(ico("palette",18),"Tema do aplicativo",esc0==="claro"?"Claro ativo":"Escuro ativo","temaP",undefined,tg(esc0!=="claro"))}
   ${dv(ico("type",18),"Tamanho da fonte","Ajuste a letra do texto",stp("fmenos",db.cfg.fonte,"","fmais"))}
+  ${linha(ico("chev",18),"Botões de tópico",db.cfg.nav==="grande"?"Botões grandes embaixo":"Bolinhas no canto","navPP",undefined,tg(db.cfg.nav!=="grande"))}
   ${linha(ico("list",18),"Modo de leitura",roll?"Rolagem contínua":"Tópico a tópico","modoPP",undefined,tg(roll))}
   ${dv(ico("timer",18),"Tempo da mensagem","Total previsto em minutos",stp("menos",Math.round(P.total/60000),"","mais"))}
   ${linha(ico("bell",18),"Sinal sonoro",db.cfg.som?"Ligado":"Desligado","som",undefined,tg(db.cfg.som))}
@@ -3653,6 +3672,7 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
   else if(a==="ajustes")abrirAjustes();
   else if(a==="zerar"){P.acc=0;P.t0=null;P.fase=null;atualizar();fechar();toast("Tempo reiniciado");}
   else if(a==="temaP"){db.cfg.tema=(document.documentElement.dataset.tema==="claro")?"escuro":"claro";salvar();aplicaTema();abrirAjustes();}
+  else if(a==="navPP"){db.cfg.nav=db.cfg.nav==="grande"?"":"grande";salvar();desenharPregar();abrirAjustes();}
   else if(a==="modoPP"){const s0=sermao(P.id);s0.modo=s0.modo==="rolagem"?"topicos":"rolagem";s0.at=Date.now();salvar();P.rolled=false;desenharPregar();abrirAjustes();}
   else if(a==="preditar"){const id=P.id;fechar();sairPregar(true);V.id=id;V.tela="edit";V.apagar=null;V.ab=new Set();salvar();render();scrollTo(0,0);}
   else if(a==="ppdf"){fechar();exportarPDF(sermao(P.id));}
@@ -3805,7 +3825,7 @@ document.addEventListener("paste",e=>{
     e.preventDefault();document.execCommand("insertHTML",false,out);
   }catch(x){}
 });
-const VER="95";
+const VER="96";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
