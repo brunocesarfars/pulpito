@@ -1566,14 +1566,17 @@ const cur=()=>sermao(V.id);
 function verBloco(b){
   if(b.v&&versList()[b.v])return b.v;
   if(!b.ref||!b.t)return"";
-  const ks=["acf",...Object.keys(BIBS).filter(k=>k!=="acf")];
+  const ks=["acf",...Object.keys(BIBS).filter(k=>k!=="acf")],f=x=>norm(String(x||"")).replace(/[^a-z0-9]+/g,"");
   for(const k of ks){try{if(textoRef(b.ref,k)===b.t)return k;}catch(e){}}
+  for(const k of ks){try{if(f(textoRef(b.ref,k))===f(b.t))return k;}catch(e){}}
+  const g=x=>f(x).replace(/\d+/g,"");
+  for(const k of ks){try{if(g(textoRef(b.ref,k))===g(b.t))return k;}catch(e){}}
   return"";
 }
 const vnBl=k=>k&&versList()[k]?versList()[k].n:"";
 function blocoEd(b,i,n){
   const [ic,lab]=TIPOS[b.tipo];let c="";
-  if(b.tipo==="biblico")c=`<div class="bkh">${ic} ${lab}${b.ref?` <button class="vl" data-a="vref" data-v="${esc(b.ref)}">abrir ↗</button>`:""} <button class="vl vv" data-a="bver" data-v="${b.id}" aria-label="Trocar a versão da Bíblia deste texto">${esc(vnBl(verBloco(b))||"Versão")} ⌄</button></div><div class="refrow"><input class="in rf2" data-b="ref" placeholder="Ex.: Marcos 4:37-38" value="${esc(b.ref)}"><button class="btn sm gold" data-a="pick" data-k="bloco" data-v="${b.id}">📚 Passagem</button><button class="btn sm" data-a="bfill" data-v="${b.id}">Buscar</button></div><textarea class="in ta" data-b="t" placeholder="Texto do versículo (preenchido pela Bíblia)">${esc(b.t)}</textarea>`;
+  if(b.tipo==="biblico")c=`<div class="bkh">${ic} ${lab}${b.ref?` <button class="vl" data-a="vref" data-v="${esc(b.ref)}">abrir ↗</button>`:""} <button class="vl vv" data-a="bver" data-v="${b.id}" aria-label="Trocar a versão da Bíblia deste texto">${esc(vnBl(verBloco(b))||"Escolher versão")} ⌄</button></div><div class="refrow"><input class="in rf2" data-b="ref" placeholder="Ex.: Marcos 4:37-38" value="${esc(b.ref)}"><button class="btn sm gold" data-a="pick" data-k="bloco" data-v="${b.id}">📚 Passagem</button><button class="btn sm" data-a="bfill" data-v="${b.id}">Buscar</button></div><textarea class="in ta" data-b="t" placeholder="Texto do versículo (preenchido pela Bíblia)">${esc(b.t)}</textarea>`;
   else if(b.tipo==="texto")c=`<div class="rt" contenteditable="true" role="textbox" aria-label="Texto" data-ph="Escreva aqui…" data-b="html">${limpa(b.t)}</div>`;
   else if(b.tipo==="lista")c=`<div class="bkh">${ic} ${lab}</div><textarea class="in ta" data-b="t" placeholder="Um item por linha">${esc(b.t)}</textarea>`;
   else if(b.tipo==="citacao")c=`<div class="bkh">${ic} ${lab}</div><textarea class="in ta" data-b="t" placeholder="Texto da citação">${esc(b.t)}</textarea><input class="in" data-b="aut" placeholder="Autor" value="${esc(b.aut||"")}">`;
@@ -3172,6 +3175,7 @@ async function carregaPropriasBiblias(){
   for(const c of cs){try{const d=await idbGet(c.k);if(d){BIBS[c.k]=d;BMISS.delete(c.k);alguma=true;}else BMISS.add(c.k);}catch(e){BMISS.add(c.k);}}
   if(db.cfg.versao&&db.cfg.versao!=="acf"&&!VERS[db.cfg.versao]&&!BIBS[db.cfg.versao]){db.cfg.versao="acf";salvar();alguma=true;}
   if(bibNomes())alguma=true;
+  if(!db.cfg.nviOk){const n=cs.find(c=>/^\s*nvi\b/i.test(c.n||"")&&BIBS[c.k]);if(n){db.cfg.versao=n.k;db.cfg.nviOk=1;BN=null;salvar();alguma=true;}}
   if(alguma||BMISS.size)render();
 }
 /* ---------- Novo sermão ---------- */
@@ -3689,7 +3693,7 @@ document.addEventListener("paste",e=>{
     e.preventDefault();document.execCommand("insertHTML",false,out);
   }catch(x){}
 });
-const VER="90";
+const VER="91";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
