@@ -873,6 +873,20 @@ async function trocaVersao(v){
   if(V.tela==="edit")rerender();else render();
   refazSheet();
 }
+async function bverSet(arg){
+  const [id,k]=String(arg).split("|"),s=cur();if(!s)return;let bl=null;
+  s.topicos.forEach(t=>t.blocos.forEach(x=>{if(x.id===id)bl=x;}));if(!bl)return;
+  if(k==="__volta"){if(bl.tPrev!==undefined){const a=bl.t;bl.t=bl.tPrev;bl.tPrev=a;bl.v=bl.vPrev||bl.v;s.at=Date.now();salvar();fechar();rerender();toast("Texto anterior de volta",2000);}return;}
+  if(k!=="acf"&&!BIBS[k]){
+    const info=versList()[k];
+    try{
+      if(info.custom){const d=await idbGet(k);if(!d)throw 0;BIBS[k]=d;}
+      else{toast("Baixando "+info.n+"...",8000);const r=await fetch(VERS[k].f);if(!r.ok)throw 0;BIBS[k]=await r.json();}
+    }catch(e){toast("Não consegui carregar "+info.n+". Conecte à internet uma vez.",3200);return;}
+  }
+  const tx=textoRef(bl.ref,k);if(!tx){toast("Não achei essa passagem nessa versão.",3000);return;}
+  bl.tPrev=bl.t;bl.vPrev=bl.v||verBloco(bl)||"";bl.t=tx;bl.v=k;s.at=Date.now();salvar();fechar();rerender();toast("Agora em "+vnBl(k)+". Para voltar, toque na versão e em “Voltar ao texto anterior”.",4200);
+}
 async function pvvSet(v){
   if(v&&v!=="acf"&&!BIBS[v]){
     const info=versList()[v];
@@ -1164,6 +1178,7 @@ function vBloco(b,usados){
   if(b.ref!==undefined)o.ref=vStr(b.ref,LIM.curto,"referência");
   if(b.aut!==undefined)o.aut=vStr(b.aut,LIM.curto,"autor");
   if(b.rec)o.rec=1;
+  if(typeof b.v==="string"&&b.v)o.v=b.v.slice(0,30);
   return o;
 }
 function vSermao(x,usados,map){
@@ -1547,9 +1562,18 @@ function abrirNome(){
 }
 /* ---------- Edição ---------- */
 const cur=()=>sermao(V.id);
+/* versão de um bloco bíblico: a gravada, ou a que bate exatamente com o texto (blocos antigos) */
+function verBloco(b){
+  if(b.v&&versList()[b.v])return b.v;
+  if(!b.ref||!b.t)return"";
+  const ks=["acf",...Object.keys(BIBS).filter(k=>k!=="acf")];
+  for(const k of ks){try{if(textoRef(b.ref,k)===b.t)return k;}catch(e){}}
+  return"";
+}
+const vnBl=k=>k&&versList()[k]?versList()[k].n:"";
 function blocoEd(b,i,n){
   const [ic,lab]=TIPOS[b.tipo];let c="";
-  if(b.tipo==="biblico")c=`<div class="bkh">${ic} ${lab}${b.ref?` <button class="vl" data-a="vref" data-v="${esc(b.ref)}">abrir ↗</button>`:""}</div><div class="refrow"><input class="in rf2" data-b="ref" placeholder="Ex.: Marcos 4:37-38" value="${esc(b.ref)}"><button class="btn sm gold" data-a="pick" data-k="bloco" data-v="${b.id}">📚 Passagem</button><button class="btn sm" data-a="bfill" data-v="${b.id}">Buscar</button></div><textarea class="in ta" data-b="t" placeholder="Texto do versículo (preenchido pela Bíblia)">${esc(b.t)}</textarea>`;
+  if(b.tipo==="biblico")c=`<div class="bkh">${ic} ${lab}${b.ref?` <button class="vl" data-a="vref" data-v="${esc(b.ref)}">abrir ↗</button>`:""} <button class="vl vv" data-a="bver" data-v="${b.id}" aria-label="Trocar a versão da Bíblia deste texto">${esc(vnBl(verBloco(b))||"Versão")} ⌄</button></div><div class="refrow"><input class="in rf2" data-b="ref" placeholder="Ex.: Marcos 4:37-38" value="${esc(b.ref)}"><button class="btn sm gold" data-a="pick" data-k="bloco" data-v="${b.id}">📚 Passagem</button><button class="btn sm" data-a="bfill" data-v="${b.id}">Buscar</button></div><textarea class="in ta" data-b="t" placeholder="Texto do versículo (preenchido pela Bíblia)">${esc(b.t)}</textarea>`;
   else if(b.tipo==="texto")c=`<div class="rt" contenteditable="true" role="textbox" aria-label="Texto" data-ph="Escreva aqui…" data-b="html">${limpa(b.t)}</div>`;
   else if(b.tipo==="lista")c=`<div class="bkh">${ic} ${lab}</div><textarea class="in ta" data-b="t" placeholder="Um item por linha">${esc(b.t)}</textarea>`;
   else if(b.tipo==="citacao")c=`<div class="bkh">${ic} ${lab}</div><textarea class="in ta" data-b="t" placeholder="Texto da citação">${esc(b.t)}</textarea><input class="in" data-b="aut" placeholder="Autor" value="${esc(b.aut||"")}">`;
@@ -1678,7 +1702,7 @@ function confirmaPick(){
   const refs=faixas.map(rf),label=refs.length===1?refs[0]:`${nome} ${PK.c}:`+faixas.map(f=>f[0]+(f[1]>f[0]?"-"+f[1]:"")).join(",");
   if(PK.k==="bloco"){
     for(const t of s.topicos){const j=t.blocos.findIndex(x=>x.id===PK.id);if(j<0)continue;
-      const b=t.blocos[j];b.ref=refs[0];b.t=textoRef(refs[0]);
+      const b=t.blocos[j];b.ref=refs[0];b.t=textoRef(refs[0]);b.v=db.cfg.versao||"acf";
       refs.slice(1).forEach((r,q)=>t.blocos.splice(j+1+q,0,{id:uid(),tipo:"biblico",ref:r,t:textoRef(r),aut:""}));
       break;}
   }else if(PK.k==="topico"){const t=s.topicos.find(x=>x.id===PK.id);if(t)t.ref=label;}
@@ -2459,7 +2483,7 @@ function grifar(n){
   rt.dispatchEvent(new Event("input",{bubbles:true}));
 }
 function blocoPreg(b){
-  if(b.tipo==="biblico"){const vv=P&&P.vv,tx=(vv&&textoRef(b.ref,vv))||b.t||textoRef(b.ref),vn=vv?(versList()[vv]||{}).n:"Versão";
+  if(b.tipo==="biblico"){const vv=P&&P.vv,tx=(vv&&textoRef(b.ref,vv))||b.t||textoRef(b.ref),vn=vv?(versList()[vv]||{}).n:(vnBl(verBloco(b))||"Versão");
     return `<div class="bl bib"><div class="bt"><span class="vlink" data-a="vref" data-v="${esc(b.ref)}">📖 ${esc(b.ref)} ↗</span><button class="vchip" data-a="pvv" aria-label="Trocar versão do versículo">${esc(vn||"Versão")} ⌄</button></div>${tx?`<div>${esc(tx)}</div>`:""}</div>`;}
   if(b.tipo==="lista")return `<div class="bl"><ul>${b.t.split("\n").filter(x=>x.trim()).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`;
   if(b.tipo==="texto")return `<div class="bl${b.rec?" rec":""}" data-b="${b.id}">${limpa(b.t)}</div>`;
@@ -2980,7 +3004,7 @@ async function exportarPDF(s,opc){
     if(t.ref){doc.setFont("times","italic");doc.setFontSize(10.5);doc.setTextColor(...OURO2);doc.text(lat(t.ref),M+13,y);y+=5;}
     doc.setDrawColor(...LINHA);doc.setLineWidth(.35);doc.line(M,y,W-M,y);y+=5;
     t.blocos.forEach(b=>{
-      if(b.tipo==="biblico"){caixa(lat(b.ref||"").toUpperCase(),b.t||textoRef(b.ref)||"",{size:11.5});}
+      if(b.tipo==="biblico"){caixa(lat((b.ref||"")+(vnBl(verBloco(b))?" · "+vnBl(verBloco(b)):"")).toUpperCase(),b.t||textoRef(b.ref)||"",{size:11.5});}
       else if(b.tipo==="lista"){
         b.t.split("\n").filter(x=>x.trim()).forEach(x=>{
           const ls=doc.splitTextToSize(lat(x),CW-9),lh=11.5*MM*1.55;
@@ -3500,6 +3524,9 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
   else if(a==="ant")irTopico(-1);
   else if(a==="psheet"){P.sheet=!P.sheet;desenharPregar();}
   else if(a==="evpick"){const m=$("ev-m");if(m){m.value=v||"";const l=$("ev-list");if(l)l.innerHTML=evLista(($("ev-q")||{}).value);}}
+  else if(a==="bver"){const t=achaT(b),bl=t&&t.blocos.find(x=>x.id===v);if(!bl)return;const L=versList(),cv=verBloco(bl);
+    $("mb").innerHTML=`<h3>Versão deste texto</h3><p class="meta" style="margin-bottom:8px">${esc(bl.ref||"")}. Ao escolher, o texto dos versículos é trocado por essa versão.</p><div class="rows">${Object.keys(L).map(k=>`<button class="row${cv===k?" on":""}" data-a="bverset" data-v="${v}|${k}" style="width:100%;text-align:left"><span><b>${esc(L[k].n)}</b><small style="display:block;color:var(--muted)">${esc(L[k].d||"")}</small></span>${cv===k?"<span>✓</span>":""}</button>`).join("")}${bl.tPrev!==undefined?`<button class="row" data-a="bverset" data-v="${v}|__volta" style="width:100%;text-align:left"><span><b>Voltar ao texto anterior</b></span></button>`:""}</div><div class="bar" style="margin-top:12px"><button class="btn" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
+  else if(a==="bverset"){bverSet(v);}
   else if(a==="pvv"){const L=versList();$("mb").innerHTML=`<h3>Versão dos versículos</h3><p class="meta" style="margin-bottom:8px">Muda só o que aparece agora, durante esta pregação. O texto salvo no sermão não é alterado.</p><div class="rows">${Object.keys(L).map(k=>`<button class="row${P.vv===k?" on":""}" data-a="pvvset" data-v="${k}" style="width:100%;text-align:left"><span><b>${esc(L[k].n)}</b><small style="display:block;color:var(--muted)">${esc(L[k].d||"")}</small></span></button>`).join("")}<button class="row" data-a="pvvset" data-v="" style="width:100%;text-align:left"><span><b>Como está salvo</b></span></button></div><div class="bar" style="margin-top:12px"><button class="btn" data-a="fechar">Fechar</button></div>`;$("modal").classList.add("show");}
   else if(a==="pvvset"){pvvSet(v);}
   else if(a==="bvlist"){const L=bvLista(sermao(P.id)),cur=(bvDe(sermao(P.id),sermao(P.id).topicos[P.i])||{}).ref;
@@ -3570,7 +3597,7 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
   else if(a==="rbmais"||a==="rbmenos"){db.cfg.bf=Math.min(34,Math.max(14,db.cfg.bf+(a==="rbmais"?2:-2)));salvar();document.querySelector(".rd").style.setProperty("--bf",db.cfg.bf+"px");}
   else if(a==="bmarca"){const m=db.cfg.marca;db.cfg.marca=m&&m.l===V.bk&&m.c===V.ch?null:{l:V.bk,c:V.ch};salvar();const y=scrollY;renderBiblia();scrollTo(0,y);}
   else if(a==="vs"){const n=+v;if(V.sel.has(n))V.sel.delete(n);else V.sel.add(n);b.classList.toggle("sel");selbar();}
-  else if(a==="bfill"){const t=achaT(b),bl=t.blocos.find(x=>x.id===v),tx=textoRef(bl.ref);if(!tx){toast("Não achei essa referência. Ex.: Marcos 4:37-38");return;}bl.t=tx;salvar();rerender();toast("Texto preenchido");}
+  else if(a==="bfill"){const t=achaT(b),bl=t.blocos.find(x=>x.id===v),tx=textoRef(bl.ref);if(!tx){toast("Não achei essa referência. Ex.: Marcos 4:37-38");return;}bl.t=tx;bl.v=db.cfg.versao||"acf";salvar();rerender();toast("Texto preenchido");}
   else if(a==="import")abrirImportar();
   else if(a==="colado"){const t=$("colar").value;if(!t.trim()){toast("Cole o texto primeiro.");return;}
     if(/^\s*[\[{]/.test(t)){try{let d=JSON.parse(t);d=Array.isArray(d)?d:(d.sermoes||[d]);if(!d.length||!d[0].topicos)throw 0;d.forEach(x=>{x.id=uid();(x.topicos||[]).forEach(p=>{p.id=uid();(p.blocos||[]).forEach(k=>k.id=uid());});db.sermoes.push(x);});ajustar();salvar();fechar();V.tab="msgs";V.tela="lista";render();toast(d.length+" sermão(ões) adicionado(s)",2600);return;}catch(x){}}
@@ -3662,7 +3689,7 @@ document.addEventListener("paste",e=>{
     e.preventDefault();document.execCommand("insertHTML",false,out);
   }catch(x){}
 });
-const VER="89";
+const VER="90";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
