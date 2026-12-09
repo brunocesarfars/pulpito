@@ -1188,7 +1188,7 @@ function vSermao(x,usados,map){
 }
 function vEvento(e,usados,map){
   if(!e||typeof e!=="object"||Array.isArray(e))throw new VErro("Evento inválido");
-  return {id:vId(e.id,usados,map),titulo:vStr(e.titulo,LIM.tit,"título do evento"),data:/^\d{4}-\d{2}-\d{2}$/.test(e.data)?e.data:hoje(),hora:/^\d{2}:\d{2}$/.test(e.hora||"")?e.hora:"",local:vStr(e.local,LIM.curto,"local"),tema:vStr(e.tema,LIM.curto,"tema"),msgId:typeof e.msgId==="string"?e.msgId:""};
+  return {id:vId(e.id,usados,map),titulo:vStr(e.titulo,LIM.tit,"título do evento"),data:/^\d{4}-\d{2}-\d{2}$/.test(e.data)?e.data:hoje(),hora:/^\d{2}:\d{2}$/.test(e.hora||"")?e.hora:"",local:vStr(e.local,LIM.curto,"local"),tema:vStr(e.tema,LIM.curto,"tema"),msgId:typeof e.msgId==="string"?e.msgId:"",...(typeof e.gcal==="string"&&e.gcal?{gcal:e.gcal.slice(0,200)}:{})};
 }
 function vIlus(x,usados){
   if(!x||typeof x!=="object"||Array.isArray(x))throw new VErro("Ilustração inválida");
@@ -2368,7 +2368,7 @@ function abrirEvento(id,ds,msgId){
   <input type="hidden" id="ev-m" value="${esc(EV.msgId||"")}">
   <input class="in" id="ev-q" type="search" placeholder="Buscar mensagem pelo nome…" autocomplete="off">
   <div id="ev-list" class="rows" style="max-height:34vh;overflow-y:auto;margin-top:6px">${evLista("")}</div>
-  <div class="bar" style="margin-top:14px"><button class="btn gold" data-a="evok">Salvar</button><button class="btn" data-a="fechar">Cancelar</button></div>`;
+  <div class="bar" style="margin-top:14px"><button class="btn gold" data-a="evok">Salvar</button><button class="btn" data-a="evgcal">📅 Salvar e enviar à Google Agenda</button><button class="btn" data-a="fechar">Cancelar</button></div>`;
   $("modal").classList.add("show");
 }
 function evLista(q){
@@ -3454,6 +3454,15 @@ else if(a==="rmbib"){const k=v;db.cfg.custom=(db.cfg.custom||[]).filter(c=>c.k!=
     if(EV.id)Object.assign(db.eventos.find(e=>e.id===EV.id),dados);else db.eventos.push(Object.assign({id:uid()},dados));
     salvar();fechar();render();toast("Evento salvo");
   }
+  else if(a==="evgcal"){
+    const t=$("ev-t").value.trim();if(!t){toast("Dê um título ao evento.");return;}
+    const dados={titulo:t,data:$("ev-d").value||hoje(),hora:$("ev-h").value,local:$("ev-l").value.trim(),tema:$("ev-te").value.trim(),msgId:$("ev-m").value};
+    let e;if(EV.id){e=db.eventos.find(x=>x.id===EV.id);Object.assign(e,dados);}else{e=Object.assign({id:uid()},dados);db.eventos.push(e);}
+    salvar();fechar();render();
+    if(!SY.user){toast("Entre com sua conta Google em Mais > Conta e nuvem primeiro.",4500);return;}
+    toast("Enviando à Google Agenda…",6000);
+    gcalEnvia(e).then(()=>{salvar();toast("Evento enviado à Google Agenda ✓",3500);}).catch(x=>{toast("Não consegui enviar à Google Agenda ("+(x&&x.message||"erro")+"). O evento ficou salvo no Púlpito.",6000);});
+  }
   else if(a==="vinc")abrirVincular();
   else if(a==="vincok"){db.eventos.find(e=>e.id===v).msgId=V.id;salvar();fechar();rerender();}
   else if(a==="desv"){db.eventos.find(e=>e.id===v).msgId="";salvar();rerender();}
@@ -3568,7 +3577,7 @@ document.addEventListener("paste",e=>{
     e.preventDefault();document.execCommand("insertHTML",false,out);
   }catch(x){}
 });
-const VER="87";
+const VER="88";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
@@ -3915,6 +3924,32 @@ async function entrarGoogle(){
     const a=await fbCarrega();
     await a.signInWithPopup(new firebase.auth.GoogleAuthProvider());
   }catch(e){SY.estado="erro";SY.msg=erroFb(e);refazConta();}
+}
+/* Google Agenda: usa o login Google do app, com permissão só para criar/editar eventos */
+let GTOK=null;
+async function gcalToken(forca){
+  if(GTOK&&!forca&&Date.now()<GTOK.exp)return GTOK.t;
+  const a=await fbCarrega(),p=new firebase.auth.GoogleAuthProvider();
+  p.addScope("https://www.googleapis.com/auth/calendar.events");
+  const r=await a.signInWithPopup(p),t=r&&r.credential&&r.credential.accessToken;
+  if(!t)throw new Error("sem token");
+  GTOK={t,exp:Date.now()+50*60000};return t;
+}
+async function gcalEnvia(ev){
+  const body={summary:ev.titulo,location:ev.local||undefined,description:[ev.tema?("Tema: "+ev.tema):"",(ev.msgId&&sermao(ev.msgId))?("Mensagem: "+sermao(ev.msgId).titulo):""].filter(Boolean).join("\n")||undefined};
+  const d=ev.data;
+  if(ev.hora){const f=n=>String(n).padStart(2,"0"),[h,m]=ev.hora.split(":").map(Number),fim=new Date(d+"T"+ev.hora+":00");fim.setHours(fim.getHours()+1);
+    const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+    body.start={dateTime:d+"T"+ev.hora+":00",timeZone:tz};body.end={dateTime:fim.getFullYear()+"-"+f(fim.getMonth()+1)+"-"+f(fim.getDate())+"T"+f(fim.getHours())+":"+f(fim.getMinutes())+":00",timeZone:tz};}
+  else{const n=new Date(d+"T12:00:00");n.setDate(n.getDate()+1);body.start={date:d};body.end={date:n.toISOString().slice(0,10)};}
+  let t=await gcalToken(false);
+  const url="https://www.googleapis.com/calendar/v3/calendars/primary/events"+(ev.gcal?"/"+encodeURIComponent(ev.gcal):"");
+  const go=tk=>fetch(url,{method:ev.gcal?"PATCH":"POST",headers:{"content-type":"application/json",authorization:"Bearer "+tk},body:JSON.stringify(body)});
+  let r=await go(t);
+  if(r.status===401){t=await gcalToken(true);r=await go(t);}
+  if(r.status===404&&ev.gcal){ev.gcal="";return gcalEnvia(ev);}
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const j=await r.json();ev.gcal=j.id;return j;
 }
 async function sairConta(){
   try{const a=await fbCarrega();await a.signOut();}catch(e){}
