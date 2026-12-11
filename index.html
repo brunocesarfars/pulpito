@@ -729,6 +729,26 @@ a.btn{text-decoration:none;color:var(--text);align-items:center}
 
 .vbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--text)}
 .ctl .vrt{display:flex;gap:8px;align-items:center}
+.vseg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.vseg .vbtn{border:0;border-radius:0;background:transparent;box-shadow:none}
+.vseg .vbtn.on{background:var(--gold-soft);color:var(--gold)}
+.lista-msgs.tab{display:flex!important;flex-direction:column;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.rw3{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line);padding-right:6px}
+.rw3:last-child{border-bottom:0}
+.rw3 .rt3{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);row-gap:3px;align-items:center;text-align:left;padding:10px 6px 10px 14px;background:none;border:0;color:inherit}
+.rw3 .rt3 b{font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rw3 .mm3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px;color:var(--muted)}
+.rw3 .mm3 .chip{margin:0;padding:1px 8px;font-size:11px}
+.rw3 .fv3{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:none;border:0;color:var(--muted)}
+.rw3 .fv3.on{color:var(--gold)}.rw3 .fv3.on svg{fill:currentColor}
+.rw3 .pi3{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--gold);color:var(--gold-ink);border:0}
+.rw3:hover{background:var(--gold-soft)}
+@media(min-width:700px){
+  .rw3 .rt3{grid-template-columns:minmax(0,1fr) auto;column-gap:14px;padding:11px 8px 11px 16px}
+  .rw3 .rt3 b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .rw3 .mm3{display:grid;grid-template-columns:78px 118px 50px 148px;gap:0 8px;align-items:center;font-size:13px}
+  .rw3 .mm3 .chip{justify-self:start}
+}
 .lista-msgs.grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lista-msgs.grade .sc3{margin-bottom:0;border-radius:18px}
 .lista-msgs.grade .sc3 .sb3{padding:12px 40px 4px 14px;gap:6px}
@@ -1332,7 +1352,7 @@ const IC={
 };
 const ico=(n,sz)=>`<svg class="svg" viewBox="0 0 24 24" width="${sz||22}" height="${sz||22}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 /* ---------- Telas ---------- */
-let V={vista:(()=>{try{return localStorage.getItem("pulpito.vista")==="grade"?"grade":"lista"}catch(e){return "lista"}})(),sel:new Set(),grupo:(db.cfg&&db.cfg.agr)||"todos",det:false,bk:null,ch:null,at:"todos",bq:"",alvo:0,tela:"lista",tab:"inicio",filtro:"todas",pasta:"",q:"",id:null,apagar:null,ab:new Set(),mes:[new Date().getFullYear(),new Date().getMonth()]};
+let V={vista:(()=>{try{const v=localStorage.getItem("pulpito.vista");return v==="grade"||v==="tabela"?v:"lista"}catch(e){return "lista"}})(),sel:new Set(),grupo:(db.cfg&&db.cfg.agr)||"todos",det:false,bk:null,ch:null,at:"todos",bq:"",alvo:0,tela:"lista",tab:"inicio",filtro:"todas",pasta:"",q:"",id:null,apagar:null,ab:new Set(),mes:[new Date().getFullYear(),new Date().getMonth()]};
 function nav(){
   const it=[["inicio",ico("home"),"Início"],["msgs",ico("list"),"Mensagens"],["biblia",ico("book"),"Bíblia"],["agenda",ico("cal"),"Agenda"],["ia",ico("spark"),"IA"],["mais",ico("more"),"Mais"]];
   const on=V.tela==="ia"?"ia":V.tab;
@@ -1406,6 +1426,10 @@ function cartao(s){
     <button class="stb ${s.fav?"on":""}" data-a="fav" data-v="${s.id}" aria-label="Favoritar">${ico("star",20)}</button>
     <div class="ac3"><span class="hs3">${n?"Pregado "+n+"× · "+dataBR(ult):"Ainda não pregada"}</span><button class="pl" data-a="pregarId" data-v="${s.id}" aria-label="Pregar esta mensagem">${ico("play",16)}Pregar</button></div></div>`;
 }
+function linhaMsg(s){
+  const n=s.hist.length,ult=n?s.hist.map(x=>x.data).sort().pop():"";
+  return `<div class="rw3 s-${s.status}"><button class="rt3" data-a="abrir" data-v="${s.id}"><b>${esc(s.titulo||"Sem título")}</b><span class="mm3"><span class="chip st-${s.status}">${stNome(s.status)}</span><span class="m3 pa3">${esc(s.pasta||"—")}</span><span class="m3">${s.min} min</span><span class="m3 pr3">${n?"Pregado "+n+"× · "+dataBR(ult):"Ainda não pregada"}</span></span></button><button class="fv3 ${s.fav?"on":""}" data-a="fav" data-v="${s.id}" aria-label="Favoritar">${ico("star",18)}</button><button class="pi3" data-a="pregarId" data-v="${s.id}" aria-label="Pregar esta mensagem">${ico("play",16)}</button></div>`;
+}
 function renderMsgs(){
   const q=norm(V.q.trim());
   let lista=db.sermoes.filter(s=>(!V.pasta||s.pasta===V.pasta)&&(V.filtro!=="favoritas"||s.fav)&&(!q||norm([s.titulo,s.assunto,s.pasta,s.base,...s.topicos.map(t=>t.titulo+" "+t.ref+" "+t.blocos.map(b=>b.tipo==="texto"?plain(b.t):(b.t||"")+" "+(b.ref||"")).join(" "))].join(" ")).includes(q)));
@@ -1416,11 +1440,11 @@ function renderMsgs(){
   <label class="sbox">${ico("search",20)}<input id="q" type="search" placeholder="Buscar mensagens ou versículos" value="${esc(V.q)}"></label>
   <div class="seg eq">${[["todas","Todas"],["favoritas","Favoritas"],["recentes","Recentes"]].map(([k,n])=>`<button class="${V.filtro===k?"on":""}" data-a="filtro" data-v="${k}">${n}</button>`).join("")}</div>`;
   if(pastas.length)h+=`<div class="pastas">${pastas.map(p=>`<button class="pasta ${V.pasta===p?"on":""}" data-a="pasta" data-v="${esc(p)}">${ico("folder",20)}<span>${esc(p)}</span><small>${db.sermoes.filter(s=>s.pasta===p).length}</small></button>`).join("")}</div>`;
-  h+=`<div class="ctl"><span class="meta">${lista.length} mensage${lista.length===1?"m":"ns"}</span><span class="vrt"><button class="vbtn" data-a="vista" aria-label="${V.vista==="grade"?"Ver em lista":"Ver em grade"}">${V.vista==="grade"?ico("list",18):ico("grid",18)}</button><button class="agr" data-a="agrupar">${ico("sort",16)}${gn}</button></span></div>`;
+  h+=`<div class="ctl"><span class="meta">${lista.length} mensage${lista.length===1?"m":"ns"}</span><span class="vrt"><span class="vseg" role="group" aria-label="Modo de exibição"><button class="vbtn${V.vista==="lista"?" on":""}" data-a="vista" data-v="lista" aria-label="Cartões grandes"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg></button><button class="vbtn${V.vista==="grade"?" on":""}" data-a="vista" data-v="grade" aria-label="Grade">${ico("grid",18)}</button><button class="vbtn${V.vista==="tabela"?" on":""}" data-a="vista" data-v="tabela" aria-label="Lista compacta"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></span><button class="agr" data-a="agrupar">${ico("sort",16)}${gn}</button></span></div>`;
   if(!lista.length)h+=`<p class="empty">${db.sermoes.length?"Nada encontrado.":"Nenhuma mensagem ainda. Toque em + para criar."}</p>`;
   grupos.forEach(g=>{
     if(g.h)h+=`<div class="gh2"><span>${esc(g.h)}</span><i>${g.it.length}${V.grupo==="serie"&&g.h!=="Sem série"?" · "+g.it.filter(x=>x.hist.length).length+" pregadas":""}</i></div>`;
-    h+=`<div class="lista-msgs${V.vista==="grade"?" grade":""}">${g.it.map(cartao).join("")}</div>`;
+    h+=`<div class="lista-msgs${V.vista==="grade"?" grade":V.vista==="tabela"?" tab":""}">${g.it.map(V.vista==="tabela"?linhaMsg:cartao).join("")}</div>`;
   });
   h+=`<button class="fab" data-a="novo" aria-label="Nova mensagem">${ico("plus",26)}</button>`;
   const foco=document.activeElement&&document.activeElement.id==="q";
@@ -3437,7 +3461,7 @@ document.addEventListener("click",e=>{
   const a=b.dataset.a,v=b.dataset.v;
   if(a==="tab"){V.tab=v;V.tela="lista";render();scrollTo(0,0);}
   else if(a==="grupo"){V.grupo=v;db.cfg.agr=v;salvar();fechar();renderMsgs();}
-  else if(a==="vista"){V.vista=V.vista==="grade"?"lista":"grade";try{localStorage.setItem("pulpito.vista",V.vista)}catch(e){}render();}
+  else if(a==="vista"){V.vista=v==="grade"||v==="tabela"?v:"lista";try{localStorage.setItem("pulpito.vista",V.vista)}catch(e){}render();}
   else if(a==="agrupar")abrirAgrupar();
   else if(a==="filtro"){V.filtro=v;renderMsgs();}
   else if(a==="iaabrir"){if(V.tela==="ia"&&!IA.setup)return;V.tela="ia";IA.setup=false;if(!IA.msgs.length){IA.sid="";IA.ctx=false;}render();scrollTo(0,0);}
@@ -3825,7 +3849,7 @@ document.addEventListener("paste",e=>{
     e.preventDefault();document.execCommand("insertHTML",false,out);
   }catch(x){}
 });
-const VER="96";
+const VER="97";
 let SY={user:null,estado:"off",msg:"",fs:null,unsub:null,ready:null,pushT:null,rq:[],auth:null,envia:false},SM=null;
 function syncMeta(){if(!SM){try{SM=JSON.parse(localStorage.getItem(nsk("pulpito.sync"))||"{}");}catch(e){SM={};}SM.h=SM.h||{};SM.tomb=SM.tomb||{};SM.p=SM.p||{};SM.cu=SM.cu||0;}return SM;}
 function syncSave(){try{localStorage.setItem(nsk("pulpito.sync"),JSON.stringify(SM));SV.metaErro=false;}catch(e){SV.metaErro=true;}}
