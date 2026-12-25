@@ -1,4 +1,4 @@
-const C="vpu-202612251617",A=["index.html","estilo.css","reais.js","vozes.js","voz.json","fotos.js","dados.js","motor.js","sistema.js","inter.woff2","icone-192.png"];
+const C="vpu-202612251854",A=["index.html","estilo.css","reais.js","vozes.js","voz.json","fotos.js","dados.js","motor.js","sistema.js","inter.woff2","icone-192.png"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(A.map(u=>fetch(new Request(u,{cache:"reload"})).then(r=>r.ok&&c.put(u,r)).catch(()=>{})))))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("vpu-")&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 /* internet primeiro; sem internet, usa a cópia guardada */

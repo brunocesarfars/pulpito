@@ -167,7 +167,7 @@ brilho();barra();
 nuvemLiga();
 
 /* ---------- versão publicada fora do Claude: funciona sem internet e se atualiza sozinha ---------- */
-const VERSAO='202612251617';
+const VERSAO='202612251854';
 if(VERSAO!=='dev'&&!window.claude){
  try{navigator.serviceWorker?.register('sw.js').catch(()=>{})}catch(e){}
  const nova=async()=>{try{const v=(await (await fetch('versao.json?_='+Date.now(),{cache:'no-store'})).json()).v;if(!v||v===VERSAO)return;
